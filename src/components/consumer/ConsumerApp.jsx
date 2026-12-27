@@ -95,7 +95,11 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
     })
   }
 
-  /** Envía el carrito a la cocina: se convierte en pedidos pendientes. */
+  /**
+   * Envía el carrito a la cocina: se convierte en pedidos pendientes.
+   * Después de enviar, sube automáticamente hasta el resumen de la cuenta
+   * (que está arriba del catálogo) para que el cliente vea su pedido.
+   */
   function handleSend() {
     if (cartItems.length === 0) return
 
@@ -103,7 +107,11 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
       mesa.id,
       cartItems.map(({ producto, cantidad }) => ({ productoId: producto.id, cantidad })),
     )
-    if (enviado) setCart({})
+
+    if (enviado) {
+      setCart({})
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
 
   /** Lleva al carrito con scroll suave (botón flotante de celular). */

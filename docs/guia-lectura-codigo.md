@@ -367,7 +367,7 @@ Qué hace:
 1. Pide `getCategorias()` y `getProductos()` a `orders.js`.
 2. Convierte `cart` a una lista `[{ producto, cantidad }]` con `useMemo` (solo se recalcula si cambia el carrito) y calcula el total del carrito.
 3. `addToCart` y `removeFromCart` devuelven objetos nuevos; al llegar a cantidad 0 sacan la clave del objeto.
-4. `handleSend()` mapea el carrito a `[{ productoId, cantidad }]` y llama a `sendOrder(mesa.id, ...)`. Si el store lo aplicó (`true`), vacía el carrito local.
+4. `handleSend()` mapea el carrito a `[{ productoId, cantidad }]` y llama a `sendOrder(mesa.id, ...)`. Si el store lo aplicó (`true`), vacía el carrito local y hace `window.scrollTo({ top: 0, behavior: 'smooth' })` para subir hasta el resumen de la cuenta (que queda arriba del catálogo).
 5. `handlePay()` calcula el total con `getOrderTotal(orden)`, llama a `payOrder(orden.id)`, cierra el modal, guarda `ultimaOrdenPagada` y vacía el carrito.
 
 Qué dibuja: cabecera con número de mesa, sillas y estado de la cuenta (o "mesa libre"); el botón "Cambiar de mesa"; el banner de pago acreditado si corresponde; `<OrderSummary />` solo si hay orden abierta; `<Catalog />` y `<Cart />` en dos columnas; `<PaymentSimulation />` cuando `paymentOpen` y hay orden; y el enlace para volver a la portada.
