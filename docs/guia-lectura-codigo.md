@@ -95,13 +95,14 @@ Es una lista declarativa de rutas. La ruta padre `<Route element={<Layout />}>` 
 - `Layout` dibuja tres franjas y en el medio `<Outlet />`: el lugar donde el router coloca la página activa.
 - `TopMenu` tiene los enlaces. Usa `<NavLink>` en vez de `<Link>` porque `NavLink` agrega la clase `nav-link--active` cuando la ruta coincide; por eso el botón activo se pinta oscuro (ver `global.css`).
 - **Props:** `NAV_LINKS` es una constante local; si se agrega un enlace, se edita ahí.
+- También tiene el **botón de tema** (`.theme-toggle`): usa el hook `useTheme()` (ver capítulo 26) para alternar claro/oscuro; muestra 🌙 en modo claro y ☀️ en modo oscuro, con `aria-label` y `title` que describen la acción.
 
 ### 5. Los estilos: `global.css`, `orders.css`, `consumer.css` y `admin.css`
 
 Hay cuatro hojas de estilo, cada una con su responsabilidad:
 
 - **`global.css`** (lo importa `main.jsx`) es la base de toda la maqueta. Se lee de arriba abajo en el mismo orden en que está comentado:
-  1. `:root` con **variables de diseño** (`--color-tinta`, `--radio`, etc.). Cambiar un color en un solo lugar cambia toda la paleta. Ahí están los colores de estado de mesa: `--color-mesa-libre` (verde), `--color-mesa-pendiente` (rojo), `--color-mesa-preparacion` (magenta), `--color-mesa-despachada` (cian) y `--color-mesa-cuenta` (ámbar, para "cuenta solicitada").
+  1. `:root` con **variables de diseño** (`--color-tinta`, `--radio`, etc.). Cambiar un color en un solo lugar cambia toda la paleta. Ahí están los colores de estado de mesa: `--color-mesa-libre` (verde), `--color-mesa-pendiente` (rojo), `--color-mesa-preparacion` (magenta), `--color-mesa-despachada` (cian) y `--color-mesa-cuenta` (ámbar, para "cuenta solicitada"), además de los colores semánticos de avisos y badges (`.banner--*`, `.estado-badge--*`). Debajo del `:root` está el bloque `:root[data-theme='oscuro']` con la misma lista de variables en versión oscura (D42): el tema cambia solo con poner `data-theme="oscuro"` en `<html>`.
   2. Reset mínimo.
   3. Estructura general (`.app-shell`, `.app-main`, `.app-footer`).
   4. Menú superior (`.top-menu*`, `.nav-link*`).
@@ -521,6 +522,26 @@ Siguen el mismo patrón que `ConsumerMockup.test.jsx`: `renderToStaticMarkup`, `
 
 `PlaceholderPage.jsx` se eliminó en una entrega anterior porque ya no quedaban páginas placeholder activas (D29).
 
+### 26. `src/lib/theme.js`, `src/lib/useTheme.js` y el modo oscuro
+
+El tema es una preferencia de pantalla, no un dato del local: por eso vive aparte del store.
+
+- **`theme.js`** (lógica pura, testeada en `theme.test.js`):
+  - `THEME_KEY = 'sistema-cafeteria-demo:tema'` es la clave de localStorage donde se guarda la elección manual, separada del estado del local (D42).
+  - `getSystemTheme()` pregunta a `window.matchMedia('(prefers-color-scheme: dark)')`; si no hay `window` ni `matchMedia` (tests, SSR) devuelve claro.
+  - `getInitialTheme()` usa lo guardado si es `claro` u `oscuro` válido; si no, sigue al sistema.
+  - `applyTheme(theme)` escribe `document.documentElement.dataset.theme = theme`, o sea `<html data-theme="claro|oscuro">`. Ese atributo es lo único que mira el CSS.
+  - `saveTheme(theme)` guarda la elección; todos los accesos a `localStorage` y `document` están protegidos para no romper en Node.
+- **`useTheme.js`** es el hook de React:
+  - `useState(() => getInitialTheme())` guarda el tema en estado;
+  - `useEffect(() => applyTheme(theme), [theme])` sincroniza el atributo del `<html>` con React;
+  - `toggleTheme()` calcula el opuesto, lo guarda con `saveTheme` y actualiza el estado (por eso la elección manual manda sobre el sistema de ahí en más).
+- **`main.jsx`** llama a `applyTheme(getInitialTheme())` antes de montar React para que la página no arranque clara y salte a oscura (parpadeo).
+- **`TopMenu.jsx`** usa el hook y dibuja el botón `.theme-toggle` con `aria-label` y `title` ("Cambiar a modo oscuro" / "Cambiar a modo claro"); su smoke test está en `TopMenu.test.jsx`.
+- En **CSS**, el tema oscuro es solo el bloque `:root[data-theme='oscuro']` de `global.css`: define los mismos nombres de variables con otros valores (y `color-scheme: dark` para que los `select` e `input` nativos también se vean oscuros). Ningún componente consulta el tema.
+
+**Para mirar:** si mañana se quiere otro tema (por ejemplo alto contraste), alcanza con otro bloque `:root[data-theme='...']` y un valor nuevo en `theme.js`; los componentes no cambian.
+
 ## Flujo completo de una orden en el local
 
 Este es el circuito que pide el anteproyecto, con el archivo o la función que interviene en cada paso. Los dos clientes (consumidor y administrador) comparten el mismo store; por eso el pedido que carga una mesa aparece en el mapa y en la cola del mostrador sin ningún servidor de por medio.
@@ -615,3 +636,5 @@ OrderSummary ve los estados actualizados
 16. Abrí `/#/administrador`, creá una orden en la mesa 2, abrí su panel y uní la mesa 3 como esclava. Verificá en localStorage que `mesa-3` tiene `esclavaDe: 'mesa-2'`, que el mapa pinta la mesa 3 igual que la 2 y que clickear la 3 abre la orden de la mesa 2.
 17. En el mismo panel, agregá un pedido con «Agregar pedidos a la orden», cancelá otro con «Cancelar» y cobrá con un descuento de $500. Comprobá en el `cobro` guardado que `total = subtotal - 500` y que las mesas 2 y 3 quedan con `esclavaDe: null` y libres en el mapa.
 18. Abrí «Editar mapa», cambiá las sillas de la mesa 1 y agregá una mesa nueva; recargá la página y verificá que los cambios persisten en localStorage. Intentá eliminar una mesa con orden activa y confirmá que no se borra.
+19. Cambiá el tema con el botón del menú y mirá DevTools → Application → Local Storage: aparece la clave `sistema-cafeteria-demo:tema`. Después tocá "Reiniciar datos de la maqueta" y comprobá que el tema elegido se mantiene.
+20. Cambiá `--color-acento` dentro de `:root[data-theme='oscuro']` en `global.css` y mirá cómo cambia el acento de toda la web en modo oscuro con un solo valor.

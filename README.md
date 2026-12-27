@@ -15,6 +15,7 @@ No tiene servidor ni base de datos: los datos del visitante se guardan en el **l
 | Maqueta del cliente consumidor: menú, carrito, pedido, edición, cuenta y pago simulado | ✅ Listo |
 | Maqueta del cliente administrador (núcleo: mapa, cola, panel y cobro) | ✅ Listo |
 | Extras del administrador: mesas esclavas, edición del mapa, agregar pedidos, cancelaciones y descuentos | ✅ Listo |
+| Modo oscuro para toda la web (sigue al sistema, con botón en el menú superior) | ✅ Listo |
 
 ## Cómo correrla
 
@@ -64,10 +65,13 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  ├─ lib/
 │  │  ├─ format.js              Formato de precios, hora y tiempo transcurrido
 │  │  ├─ format.test.js         Tests de las utilidades de formato
+│  │  ├─ theme.js               Tema claro/oscuro: preferencia, guardado y aplicación
+│  │  ├─ theme.test.js          Tests de la lógica del tema
+│  │  ├─ useTheme.js            Hook del tema (estado + botón del menú)
 │  │  └─ useNow.js              Hook que actualiza la hora cada segundo
 │  ├─ components/
 │  │  ├─ Layout.jsx             Menú superior + contenido + pie
-│  │  ├─ TopMenu.jsx            Marca y enlaces a las dos maquetas
+│  │  ├─ TopMenu.jsx            Marca, enlaces a las dos maquetas y botón de tema
 │  │  ├─ consumer/
 │  │  │  ├─ ConsumerApp.jsx     Orquesta la mesa: cuenta, menú, carrito y pago
 │  │  │  ├─ TablePicker.jsx     Selector de mesa (simula el QR de cada mesa)
