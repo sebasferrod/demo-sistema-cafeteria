@@ -15,10 +15,15 @@ import { decisionMenu } from '../lib/scroll.js'
 import { THEME_OSCURO } from '../lib/theme.js'
 import { useTheme } from '../lib/useTheme.js'
 
-/** Enlaces del menú. Si se agrega otra maqueta, se suma acá y en App.jsx. */
+/**
+ * Enlaces del menú. Si se agrega otra maqueta, se suma acá y en App.jsx.
+ * `shortLabel` es la etiqueta que se ve en celular (ver global.css): en
+ * pantallas chicas la barra muestra "Consumidor" y "Administrador" para
+ * entrar en una sola línea.
+ */
 const NAV_LINKS = [
-  { to: '/consumidor', label: 'Cliente consumidor' },
-  { to: '/administrador', label: 'Cliente administrador' },
+  { to: '/consumidor', label: 'Cliente consumidor', shortLabel: 'Consumidor' },
+  { to: '/administrador', label: 'Cliente administrador', shortLabel: 'Administrador' },
 ]
 
 /** Clase CSS extra según si el enlace está activo o no. */
@@ -62,14 +67,22 @@ export default function TopMenu() {
           <span className="brand__icon" aria-hidden="true">
             ☕
           </span>
-          <span>Sistema de Cafetería</span>
+          {/* Nombre y badge completos en escritorio; en celular queda solo el ícono */}
+          <span className="brand__name">Sistema de Cafetería</span>
           <span className="brand__badge">maqueta</span>
         </Link>
 
         <nav className="top-menu__nav" aria-label="Maquetas del sistema">
           {NAV_LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} className={navLinkClass}>
-              {link.label}
+            <NavLink
+              key={link.to}
+              to={link.to}
+              className={navLinkClass}
+              aria-label={link.label}
+              title={link.label}
+            >
+              <span className="nav-link__label nav-link__label--long">{link.label}</span>
+              <span className="nav-link__label nav-link__label--short">{link.shortLabel}</span>
             </NavLink>
           ))}
 

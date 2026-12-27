@@ -53,6 +53,10 @@ describe('TopMenu', () => {
     // Arranca visible (la ocultación al bajar la maneja el efecto de scroll).
     expect(html).toContain('top-menu')
     expect(html).not.toContain('top-menu--hidden')
+    // Etiquetas cortas para celular y largas para escritorio (las alterna el CSS).
+    expect(html).toContain('nav-link__label--short')
+    expect(html).toContain('>Consumidor<')
+    expect(html).toContain('>Administrador<')
   })
 
   it('con el tema oscuro guardado el botón ofrece volver al modo claro', () => {

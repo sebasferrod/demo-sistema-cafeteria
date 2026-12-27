@@ -275,6 +275,11 @@ code {
   color: var(--color-fondo);
 }
 
+/* En escritorio se ve la etiqueta larga; la corta aparece en celular (abajo) */
+.nav-link__label--short {
+  display: none;
+}
+
 /* Botón de cambio de tema del menú superior */
 .theme-toggle {
   display: inline-flex;
@@ -585,8 +590,51 @@ code {
     padding-top: 1.75rem;
   }
 
+  /* En celular la barra entra en una sola línea: marca solo con el ícono ☕
+     (el nombre y el badge "maqueta" vuelven a aparecer desde 641 px),
+     etiquetas cortas en los enlaces y paddings más chicos. */
   .top-menu__inner {
-    justify-content: center;
+    padding: 0.5rem 0.75rem;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .brand {
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .brand__name,
+  .brand__badge {
+    display: none;
+  }
+
+  .top-menu__nav {
+    flex-wrap: nowrap;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .nav-link {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .nav-link__label--long {
+    display: none;
+  }
+
+  .nav-link__label--short {
+    display: inline;
+  }
+
+  .theme-toggle {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.95rem;
+    flex-shrink: 0;
   }
 
   .hero h1 {
