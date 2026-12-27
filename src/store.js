@@ -23,12 +23,16 @@
 import { useSyncExternalStore } from 'react'
 import salon from '../data/salon.json'
 import {
+  PEDIDO_CANCELADO,
   PEDIDO_DESPACHADO,
   PEDIDO_EN_PREPARACION,
   PEDIDO_PENDIENTE,
   buildPedidos,
   getActiveOrderForTable,
+  getMasterTableId,
   getOrderTotal,
+  getSlaveTables,
+  isPedidoCancelable,
   isPedidoEditable,
 } from './orders.js'
 
@@ -213,7 +217,10 @@ export function sendOrder(mesaId, cartItems) {
     const mesaExiste = prev.mesas.some((mesa) => mesa.id === mesaId)
     if (!mesaExiste) return prev
 
-    const ordenActiva = getActiveOrderForTable(prev.ordenes, mesaId)
+    // Si la mesa es esclava, la cuenta es la de su mesa principal: una
+    // esclava nunca tiene orden propia.
+    const mesaPrincipalId = getMasterTableId(prev.mesas, mesaId)
+    const ordenActiva = getActiveOrderForTable(prev.ordenes, mesaPrincipalId)
     if (ordenActiva && ordenActiva.cuentaSolicitada) return prev
 
     if (ordenActiva) {
@@ -258,7 +265,7 @@ export function sendOrder(mesaId, cartItems) {
         {
           id: ordenId,
           numero,
-          mesaId,
+          mesaId: mesaPrincipalId,
           pedidos,
           creadaEn: ahora,
           cuentaSolicitada: false,
@@ -320,11 +327,13 @@ export function removeOrderItem(orderId, itemId) {
 
     const pedidosRestantes = orden.pedidos.filter((item) => item.id !== itemId)
 
-    // Si no queda nada en la orden, se descarta la orden completa.
+    // Si no queda nada en la orden, se descarta la orden completa y, como
+    // la orden termina, también se liberan sus mesas esclavas.
     if (pedidosRestantes.length === 0) {
       return {
         ...prev,
         ordenes: prev.ordenes.filter((item) => item.id !== orderId),
+        mesas: liberarEsclavas(prev.mesas, orden.mesaId),
       }
     }
 
@@ -384,6 +393,8 @@ export function payOrder(orderId) {
               cerradaEn: ahora,
             },
       ),
+      // Al cerrarse la orden también se liberan sus mesas esclavas.
+      mesas: liberarEsclavas(prev.mesas, orden.mesaId),
     }
   })
 }
@@ -457,7 +468,9 @@ export function dispatchOrderItems(orderId, pedidoIds) {
     let cambio = false
 
     const pedidos = orden.pedidos.map((pedido) => {
+      // Los pedidos ya despachados o cancelados no vuelven a cambiar.
       if (pedido.estado === PEDIDO_DESPACHADO) return pedido
+      if (pedido.estado === PEDIDO_CANCELADO) return pedido
       if (ids && !ids.has(pedido.id)) return pedido
       cambio = true
       return { ...pedido, estado: PEDIDO_DESPACHADO, despachadoEn: ahora }
@@ -484,7 +497,7 @@ export function dispatchOrderItems(orderId, pedidoIds) {
  * Se ignora si: la orden no existe o ya está cerrada, el mozo no pertenece
  * al salón, o la propina no es un entero mayor o igual a cero.
  */
-export function chargeOrder(orderId, { mozoId, propina } = {}) {
+export function chargeOrder(orderId, { mozoId, propina, descuento = 0 } = {}) {
   const ahora = Date.now()
 
   setState((prev) => {
@@ -495,6 +508,13 @@ export function chargeOrder(orderId, { mozoId, propina } = {}) {
     if (!mozo) return prev
     if (!Number.isInteger(propina) || propina < 0) return prev
     if (orden.pedidos.length === 0) return prev
+
+    // El descuento es un monto en pesos, a discreción de la casa: no puede
+    // ser negativo ni superar lo que suma la orden.
+    const subtotal = getOrderTotal(orden)
+    if (!Number.isInteger(descuento) || descuento < 0 || descuento > subtotal) {
+      return prev
+    }
 
     return {
       ...prev,
@@ -510,11 +530,215 @@ export function chargeOrder(orderId, { mozoId, propina } = {}) {
                 mozoId: mozo.id,
                 mozoNombre: mozo.nombre,
                 propina,
-                total: getOrderTotal(item),
+                descuento,
+                subtotal,
+                total: subtotal - descuento,
                 cobradaEn: ahora,
               },
             },
       ),
+      // "Cuando finalice la orden se liberan todas": las esclavas vuelven a estar libres.
+      mesas: liberarEsclavas(prev.mesas, orden.mesaId),
+    }
+  })
+}
+
+/* ------------ Extras del administrador ------------ */
+
+/**
+ * Devuelve las mesas con las esclavas de `masterMesaId` liberadas.
+ * Si no había esclavas devuelve el mismo array (sin cambios).
+ */
+function liberarEsclavas(mesas, masterMesaId) {
+  if (!mesas.some((mesa) => mesa.esclavaDe === masterMesaId)) return mesas
+  return mesas.map((mesa) =>
+    mesa.esclavaDe === masterMesaId ? { ...mesa, esclavaDe: null } : mesa,
+  )
+}
+
+/**
+ * Cancela un pedido de la orden: el pedido queda como historial (estado
+ * `cancelado`) pero deja de contar en los totales y en el estado de la orden.
+ *
+ * Solo se cancela lo que no se despachó (pendiente o en preparación) y la
+ * orden no puede estar cerrada.
+ */
+export function cancelOrderItem(orderId, pedidoId) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn) return prev
+
+    const pedido = orden.pedidos.find((item) => item.id === pedidoId)
+    if (!pedido || !isPedidoCancelable(pedido)) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : {
+              ...item,
+              pedidos: item.pedidos.map((p) =>
+                p.id !== pedidoId
+                  ? p
+                  : { ...p, estado: PEDIDO_CANCELADO, canceladoEn: ahora },
+              ),
+            },
+      ),
+    }
+  })
+}
+
+/**
+ * Marca qué mesas son esclavas de una mesa principal (mesas unidas).
+ *
+ * `slaveIds` es la lista completa de esclavas que debe tener la principal:
+ * las que estaban antes y ya no están en la lista se liberan (`esclavaDe: null`).
+ *
+ * Requisitos (si alguno falla, no se cambia nada):
+ *   - la principal existe, no es esclava de otra y tiene una orden activa;
+ *   - cada esclava existe, no es la principal, no tiene orden propia y no es
+ *     principal de otras mesas; si ya era esclava de otra mesa con orden
+ *     activa, no se la puede pasar a esta.
+ */
+export function setSlaveTables(masterMesaId, slaveIds) {
+  if (!Array.isArray(slaveIds)) return
+
+  setState((prev) => {
+    const master = prev.mesas.find((mesa) => mesa.id === masterMesaId)
+    if (!master || master.esclavaDe) return prev
+    if (!getActiveOrderForTable(prev.ordenes, masterMesaId)) return prev
+
+    const ids = new Set(slaveIds)
+
+    const todasValidas = [...ids].every((id) => {
+      if (id === masterMesaId) return false
+
+      const esclava = prev.mesas.find((mesa) => mesa.id === id)
+      if (!esclava) return false
+      if (getActiveOrderForTable(prev.ordenes, id)) return false
+      if (getSlaveTables(prev.mesas, id).length > 0) return false
+      if (
+        esclava.esclavaDe &&
+        esclava.esclavaDe !== masterMesaId &&
+        getActiveOrderForTable(prev.ordenes, esclava.esclavaDe)
+      ) {
+        return false
+      }
+      return true
+    })
+
+    if (!todasValidas) return prev
+
+    return {
+      ...prev,
+      mesas: prev.mesas.map((mesa) => {
+        if (ids.has(mesa.id)) return { ...mesa, esclavaDe: masterMesaId }
+        if (mesa.esclavaDe === masterMesaId) return { ...mesa, esclavaDe: null }
+        return mesa
+      }),
+    }
+  })
+}
+
+/**
+ * Agrega una mesa al mapa del salón.
+ * Valida número entero ≥ 1 y único, sillas 1..20, fila y columna ≥ 1.
+ * El id nuevo se genera como `mesa-N` con el primer número libre.
+ */
+export function addTable({ numero, sillas, fila, columna }) {
+  setState((prev) => {
+    if (!Number.isInteger(numero) || numero < 1) return prev
+    if (prev.mesas.some((mesa) => mesa.numero === numero)) return prev
+    if (!Number.isInteger(sillas) || sillas < 1 || sillas > 20) return prev
+    if (!Number.isInteger(fila) || fila < 1) return prev
+    if (!Number.isInteger(columna) || columna < 1) return prev
+
+    const idsUsados = new Set(prev.mesas.map((mesa) => mesa.id))
+    let siguiente = 1
+    while (idsUsados.has(`mesa-${siguiente}`)) siguiente += 1
+
+    return {
+      ...prev,
+      mesas: [
+        ...prev.mesas,
+        {
+          id: `mesa-${siguiente}`,
+          numero,
+          sillas,
+          fila,
+          columna,
+          esclavaDe: null,
+        },
+      ],
+    }
+  })
+}
+
+/**
+ * Edita una mesa del mapa: número, sillas, fila y/o columna.
+ * Solo cambia los campos presentes en `cambios`; si alguno es inválido,
+ * no se aplica nada.
+ */
+export function updateTable(mesaId, cambios) {
+  setState((prev) => {
+    const mesa = prev.mesas.find((item) => item.id === mesaId)
+    if (!mesa) return prev
+
+    const nueva = { ...mesa }
+
+    if (cambios.numero !== undefined) {
+      if (!Number.isInteger(cambios.numero) || cambios.numero < 1) return prev
+      if (
+        prev.mesas.some(
+          (item) => item.id !== mesaId && item.numero === cambios.numero,
+        )
+      ) {
+        return prev
+      }
+      nueva.numero = cambios.numero
+    }
+
+    if (cambios.sillas !== undefined) {
+      if (!Number.isInteger(cambios.sillas) || cambios.sillas < 1 || cambios.sillas > 20) {
+        return prev
+      }
+      nueva.sillas = cambios.sillas
+    }
+
+    if (cambios.fila !== undefined) {
+      if (!Number.isInteger(cambios.fila) || cambios.fila < 1) return prev
+      nueva.fila = cambios.fila
+    }
+
+    if (cambios.columna !== undefined) {
+      if (!Number.isInteger(cambios.columna) || cambios.columna < 1) return prev
+      nueva.columna = cambios.columna
+    }
+
+    return {
+      ...prev,
+      mesas: prev.mesas.map((item) => (item.id === mesaId ? nueva : item)),
+    }
+  })
+}
+
+/**
+ * Elimina una mesa del mapa. No se puede eliminar una mesa con orden
+ * activa ni una mesa principal que tenga esclavas.
+ */
+export function removeTable(mesaId) {
+  setState((prev) => {
+    const mesa = prev.mesas.find((item) => item.id === mesaId)
+    if (!mesa) return prev
+    if (getActiveOrderForTable(prev.ordenes, mesaId)) return prev
+    if (getSlaveTables(prev.mesas, mesaId).length > 0) return prev
+
+    return {
+      ...prev,
+      mesas: prev.mesas.filter((item) => item.id !== mesaId),
     }
   })
 }

@@ -11,18 +11,22 @@ import {
   MESA_EN_PREPARACION,
   MESA_LIBRE,
   MESA_PENDIENTE,
+  PEDIDO_CANCELADO,
   PEDIDO_DESPACHADO,
   PEDIDO_EN_PREPARACION,
   PEDIDO_PENDIENTE,
   buildPedidos,
   getActiveOrderForTable,
   getDispatchedTotal,
+  getMasterTableId,
   getOrderState,
   getOrderTotal,
   getPendingQueue,
   getProducto,
+  getSlaveTables,
   getTableState,
   isOrderEditable,
+  isPedidoCancelable,
   isPedidoEditable,
 } from './orders.js'
 
@@ -172,6 +176,10 @@ describe('getOrderState', () => {
     expect(getOrderState(orden)).toBe('cuenta_solicitada')
   })
 
+  it('una orden sin pedidos queda pendiente', () => {
+    expect(getOrderState(makeOrder({ pedidos: [] }))).toBe('pendiente')
+  })
+
   it('cerrada manda sobre todo lo demás', () => {
     const orden = makeOrder({
       pedidos: [{ estado: PEDIDO_PENDIENTE }],
@@ -276,6 +284,64 @@ describe('getPendingQueue', () => {
   it('devuelve una cola vacía si no hay pedidos pendientes', () => {
     const orden = makeOrder({ pedidos: [{ id: 'orden-1-p1', estado: PEDIDO_DESPACHADO, agregadoEn: 1000 }] })
     expect(getPendingQueue([orden])).toEqual([])
+  })
+})
+
+describe('pedidos cancelados', () => {
+  it('un pedido cancelado no cuenta para los totales ni para el estado de la orden', () => {
+    const orden = makeOrder({
+      pedidos: [
+        { estado: PEDIDO_DESPACHADO, precioUnitario: 1800, cantidad: 1 },
+        { estado: PEDIDO_CANCELADO, precioUnitario: 3200, cantidad: 1 },
+      ],
+    })
+
+    expect(getOrderTotal(orden)).toBe(1800)
+    expect(getDispatchedTotal(orden)).toBe(1800)
+    expect(getOrderState(orden)).toBe('despachada')
+  })
+
+  it('si todos los pedidos se cancelaron, la orden no tiene nada por atender', () => {
+    const orden = makeOrder({ pedidos: [{ estado: PEDIDO_CANCELADO }] })
+    expect(getOrderState(orden)).toBe('despachada')
+  })
+
+  it('solo se puede cancelar lo que todavía no se despachó', () => {
+    expect(isPedidoCancelable({ estado: PEDIDO_PENDIENTE })).toBe(true)
+    expect(isPedidoCancelable({ estado: PEDIDO_EN_PREPARACION })).toBe(true)
+    expect(isPedidoCancelable({ estado: PEDIDO_DESPACHADO })).toBe(false)
+    expect(isPedidoCancelable({ estado: PEDIDO_CANCELADO })).toBe(false)
+  })
+})
+
+describe('mesas esclavas', () => {
+  const mesas = [
+    { id: 'mesa-1', numero: 1, esclavaDe: null },
+    { id: 'mesa-2', numero: 2, esclavaDe: 'mesa-1' },
+    { id: 'mesa-3', numero: 3, esclavaDe: null },
+  ]
+
+  it('getMasterTableId devuelve la principal o la misma mesa si no es esclava', () => {
+    expect(getMasterTableId(mesas, 'mesa-2')).toBe('mesa-1')
+    expect(getMasterTableId(mesas, 'mesa-3')).toBe('mesa-3')
+    expect(getMasterTableId(mesas, 'mesa-x')).toBe('mesa-x')
+  })
+
+  it('getSlaveTables lista las esclavas de una mesa principal', () => {
+    expect(getSlaveTables(mesas, 'mesa-1').map((mesa) => mesa.id)).toEqual(['mesa-2'])
+    expect(getSlaveTables(mesas, 'mesa-3')).toEqual([])
+  })
+
+  it('una esclava toma el estado de su principal aunque no tenga pedidos propios', () => {
+    const orden = makeOrder({
+      mesaId: 'mesa-1',
+      pedidos: [{ estado: PEDIDO_PENDIENTE }],
+    })
+    expect(getTableState([orden], 'mesa-2', mesas)).toBe(MESA_PENDIENTE)
+  })
+
+  it('si la principal está libre, la esclava también', () => {
+    expect(getTableState([], 'mesa-2', mesas)).toBe(MESA_LIBRE)
   })
 })
 

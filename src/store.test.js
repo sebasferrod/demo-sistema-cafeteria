@@ -6,6 +6,7 @@
  * para arrancar siempre desde cero.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getOrderTotal } from './orders.js'
 
 /** localStorage falso: guarda pares clave/valor en un Map. */
 function createMemoryStorage() {
@@ -396,5 +397,209 @@ describe('acciones de mostrador', () => {
     store.chargeOrder('orden-1', { mozoId: 'mozo-2', propina: 900 })
 
     expect(store.getState().ordenes[0].cobro).toMatchObject({ mozoId: 'mozo-1', propina: 500 })
+  })
+})
+
+describe('extras del administrador', () => {
+  /** Crea una orden en la mesa 2 con 2 cafés (3600) y 1 medialuna (900). */
+  async function setupOrder() {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 2 },
+      { productoId: 'medialuna-manteca', cantidad: 1 },
+    ])
+  }
+
+  it('cancelOrderItem marca el pedido como cancelado y lo descuenta del total', async () => {
+    await setupOrder()
+
+    store.cancelOrderItem('orden-1', 'orden-1-p2')
+
+    const orden = store.getState().ordenes[0]
+    expect(orden.pedidos[1]).toMatchObject({ estado: 'cancelado' })
+    expect(typeof orden.pedidos[1].canceladoEn).toBe('number')
+    expect(getOrderTotal(orden)).toBe(3600)
+  })
+
+  it('cancelOrderItem ignora un pedido ya despachado', async () => {
+    await setupOrder()
+    store.dispatchOrderItems('orden-1', ['orden-1-p1'])
+
+    store.cancelOrderItem('orden-1', 'orden-1-p1')
+
+    expect(store.getState().ordenes[0].pedidos[0].estado).toBe('despachado')
+  })
+
+  it('cancelOrderItem ignora pedidos de una orden cerrada', async () => {
+    await setupOrder()
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 0 })
+
+    store.cancelOrderItem('orden-1', 'orden-1-p1')
+
+    expect(store.getState().ordenes[0].pedidos[0].estado).toBe('pendiente')
+  })
+
+  it('chargeOrder aplica un descuento al total cobrado', async () => {
+    await setupOrder()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 500, descuento: 900 })
+
+    expect(store.getState().ordenes[0].cobro).toMatchObject({
+      mozoId: 'mozo-1',
+      propina: 500,
+      descuento: 900,
+      subtotal: 4500,
+      total: 3600,
+    })
+  })
+
+  it('chargeOrder rechaza un descuento negativo, no entero o mayor al subtotal', async () => {
+    await setupOrder()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 0, descuento: -100 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 0, descuento: 1.5 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 0, descuento: 5000 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+  })
+
+  it('setSlaveTables marca las mesas esclavas de la principal', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.setSlaveTables('mesa-1', ['mesa-2', 'mesa-3'])
+
+    const mesas = store.getState().mesas
+    expect(mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBe('mesa-1')
+    expect(mesas.find((mesa) => mesa.id === 'mesa-3').esclavaDe).toBe('mesa-1')
+    expect(mesas.find((mesa) => mesa.id === 'mesa-4').esclavaDe).toBeNull()
+  })
+
+  it('setSlaveTables vuelve a null las esclavas que ya no están en la lista', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setSlaveTables('mesa-1', ['mesa-2', 'mesa-3'])
+
+    store.setSlaveTables('mesa-1', ['mesa-3'])
+
+    const mesas = store.getState().mesas
+    expect(mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+    expect(mesas.find((mesa) => mesa.id === 'mesa-3').esclavaDe).toBe('mesa-1')
+  })
+
+  it('al cobrar la orden se liberan todas las mesas esclavas', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setSlaveTables('mesa-1', ['mesa-2', 'mesa-3'])
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 0 })
+
+    const mesas = store.getState().mesas
+    expect(mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+    expect(mesas.find((mesa) => mesa.id === 'mesa-3').esclavaDe).toBeNull()
+  })
+
+  it('setSlaveTables exige una orden activa en la principal', async () => {
+    store = await loadStore()
+
+    store.setSlaveTables('mesa-1', ['mesa-2'])
+
+    expect(store.getState().mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+  })
+
+  it('setSlaveTables no toma como esclava una mesa que ya tiene su propia orden', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 1 }])
+
+    store.setSlaveTables('mesa-1', ['mesa-3', 'mesa-2'])
+
+    const mesas = store.getState().mesas
+    expect(mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+    expect(mesas.find((mesa) => mesa.id === 'mesa-3').esclavaDe).toBeNull()
+  })
+
+  it('addTable agrega una mesa nueva con id libre', async () => {
+    store = await loadStore()
+
+    store.addTable({ numero: 9, sillas: 4, fila: 3, columna: 3 })
+
+    const mesas = store.getState().mesas
+    expect(mesas).toHaveLength(9)
+    expect(mesas[8]).toMatchObject({ id: 'mesa-9', numero: 9, sillas: 4, fila: 3, columna: 3, esclavaDe: null })
+  })
+
+  it('addTable rechaza un número repetido o una cantidad de sillas inválida', async () => {
+    store = await loadStore()
+
+    store.addTable({ numero: 1, sillas: 4, fila: 1, columna: 1 })
+    store.addTable({ numero: 9, sillas: 0, fila: 1, columna: 1 })
+    store.addTable({ numero: 9, sillas: 4, fila: 0, columna: 1 })
+
+    expect(store.getState().mesas).toHaveLength(8)
+  })
+
+  it('updateTable cambia las sillas de una mesa y rechaza un número repetido', async () => {
+    store = await loadStore()
+
+    store.updateTable('mesa-2', { sillas: 6 })
+    expect(store.getState().mesas.find((mesa) => mesa.id === 'mesa-2').sillas).toBe(6)
+
+    store.updateTable('mesa-2', { numero: 3 })
+    expect(store.getState().mesas.find((mesa) => mesa.id === 'mesa-2').numero).toBe(2)
+  })
+
+  it('dispatchOrderItems no revive pedidos cancelados', async () => {
+    await setupOrder()
+    store.cancelOrderItem('orden-1', 'orden-1-p2')
+
+    store.dispatchOrderItems('orden-1')
+    store.dispatchOrderItems('orden-1', ['orden-1-p2'])
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos[0].estado).toBe('despachado')
+    expect(pedidos[1].estado).toBe('cancelado')
+    expect(getOrderTotal(store.getState().ordenes[0])).toBe(3600)
+  })
+
+  it('removeOrderItem del último pedido libera las mesas esclavas', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setSlaveTables('mesa-1', ['mesa-2'])
+
+    store.removeOrderItem('orden-1', 'orden-1-p1')
+
+    expect(store.getState().mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+  })
+
+  it('sendOrder en una mesa esclava suma a la orden de la principal (no crea orden propia)', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setSlaveTables('mesa-1', ['mesa-2'])
+
+    const enviado = store.sendOrder('mesa-2', [{ productoId: 'cortado', cantidad: 1 }])
+
+    expect(enviado).toBe(true)
+    const state = store.getState()
+    expect(state.ordenes).toHaveLength(1)
+    expect(state.ordenes[0].mesaId).toBe('mesa-1')
+    expect(state.ordenes[0].pedidos).toHaveLength(2)
+  })
+
+  it('removeTable elimina una mesa libre pero no una con orden activa ni una principal con esclavas', async () => {
+    store = await loadStore()
+    store.removeTable('mesa-8')
+    expect(store.getState().mesas).toHaveLength(7)
+
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.removeTable('mesa-2')
+    expect(store.getState().mesas.some((mesa) => mesa.id === 'mesa-2')).toBe(true)
+
+    store.setSlaveTables('mesa-2', ['mesa-3'])
+    store.removeTable('mesa-2')
+    expect(store.getState().mesas.some((mesa) => mesa.id === 'mesa-2')).toBe(true)
   })
 })

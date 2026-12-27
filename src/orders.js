@@ -27,6 +27,9 @@ import productosData from '../data/productos.json'
 export const PEDIDO_PENDIENTE = 'pendiente'
 export const PEDIDO_EN_PREPARACION = 'en_preparacion'
 export const PEDIDO_DESPACHADO = 'despachado'
+// Un pedido cancelado queda en la orden como historial, pero no se atiende
+// ni se cobra: los totales y el estado de la orden lo ignoran.
+export const PEDIDO_CANCELADO = 'cancelado'
 
 /** Estados posibles de una orden completa. */
 export const ORDEN_PENDIENTE = 'pendiente'
@@ -105,12 +108,17 @@ export function buildPedidos({ ordenId, cartItems, ahora, secuenciaInicial = 0 }
   return { pedidos, secuenciaPedidos: secuencia }
 }
 
-/** Total de la orden: suma precio unitario × cantidad de cada pedido. */
+/**
+ * Total de la orden: suma precio unitario × cantidad de cada pedido,
+ * sin contar los pedidos cancelados.
+ */
 export function getOrderTotal(orden) {
-  return orden.pedidos.reduce(
-    (total, pedido) => total + pedido.precioUnitario * pedido.cantidad,
-    0,
-  )
+  return orden.pedidos
+    .filter((pedido) => pedido.estado !== PEDIDO_CANCELADO)
+    .reduce(
+      (total, pedido) => total + pedido.precioUnitario * pedido.cantidad,
+      0,
+    )
 }
 
 /**
@@ -136,21 +144,38 @@ export function getOrderState(orden) {
   if (orden.cerradaEn) return ORDEN_CERRADA
   if (orden.cuentaSolicitada) return ORDEN_CUENTA_SOLICITADA
 
-  if (orden.pedidos.some((pedido) => pedido.estado === PEDIDO_PENDIENTE)) {
+  // Caso borde: orden sin pedidos (no debería pasar en la maqueta).
+  if (orden.pedidos.length === 0) return ORDEN_PENDIENTE
+
+  // Los pedidos cancelados no se atienden: se sacan del análisis.
+  const activos = orden.pedidos.filter(
+    (pedido) => pedido.estado !== PEDIDO_CANCELADO,
+  )
+
+  if (activos.some((pedido) => pedido.estado === PEDIDO_PENDIENTE)) {
     return ORDEN_PENDIENTE
   }
-  if (orden.pedidos.some((pedido) => pedido.estado === PEDIDO_EN_PREPARACION)) {
+  if (activos.some((pedido) => pedido.estado === PEDIDO_EN_PREPARACION)) {
     return ORDEN_EN_PREPARACION
   }
-  if (
-    orden.pedidos.length > 0 &&
-    orden.pedidos.every((pedido) => pedido.estado === PEDIDO_DESPACHADO)
-  ) {
+  // Si no quedan activos (todos cancelados) `every` da true: no hay nada
+  // por atender y la orden está lista para cobrar.
+  if (activos.every((pedido) => pedido.estado === PEDIDO_DESPACHADO)) {
     return ORDEN_DESPACHADA
   }
 
-  // Caso borde: orden sin pedidos (no debería pasar en la maqueta).
   return ORDEN_PENDIENTE
+}
+
+/**
+ * Un pedido se puede cancelar mientras no se haya despachado (entregado).
+ * Es la regla de "el cliente no quiere el pedido" del anteproyecto.
+ */
+export function isPedidoCancelable(pedido) {
+  return (
+    pedido.estado === PEDIDO_PENDIENTE ||
+    pedido.estado === PEDIDO_EN_PREPARACION
+  )
 }
 
 /** Una orden se puede modificar solo si está abierta y todavía no se pidió la cuenta. */
@@ -178,12 +203,35 @@ export function getActiveOrderForTable(ordenes, mesaId) {
 }
 
 /**
- * Estado de una mesa para pintarla en el mapa del administrador.
- * Si la mesa no tiene orden abierta está libre; si tiene, se traduce el
- * estado derivado de su orden al estado de mesa correspondiente.
+ * Devuelve el id de la mesa principal de una mesa.
+ * Si la mesa es esclava de otra, devuelve la principal (su `esclavaDe`);
+ * si no, devuelve la misma mesa. Así el resto del código siempre trabaja
+ * con la mesa que tiene la orden.
  */
-export function getTableState(ordenes, mesaId) {
-  const orden = getActiveOrderForTable(ordenes, mesaId)
+export function getMasterTableId(mesas, mesaId) {
+  const mesa = mesas.find((item) => item.id === mesaId)
+  return mesa?.esclavaDe ?? mesaId
+}
+
+/**
+ * Lista las mesas esclavas de una mesa principal (las que la acompañan).
+ */
+export function getSlaveTables(mesas, masterMesaId) {
+  return mesas.filter((mesa) => mesa.esclavaDe === masterMesaId)
+}
+
+/**
+ * Estado de una mesa para pintarla en el mapa del administrador.
+ *
+ * Si la mesa es esclava de otra, su estado es el de la mesa principal
+ * (está ocupada aunque no tenga pedidos propios). Si la mesa (o su
+ * principal) no tiene orden abierta, está libre.
+ *
+ * `mesas` es opcional: sin él solo se resuelven mesas sin unión.
+ */
+export function getTableState(ordenes, mesaId, mesas = []) {
+  const principalId = getMasterTableId(mesas, mesaId)
+  const orden = getActiveOrderForTable(ordenes, principalId)
   if (!orden) return MESA_LIBRE
 
   const estadoOrden = getOrderState(orden)
