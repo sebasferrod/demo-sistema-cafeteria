@@ -13,9 +13,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App.jsx'
+import { applyTheme, getInitialTheme } from './lib/theme.js'
 import '../styles/global.css'
 // Estilos compartidos de la cuenta/orden (consumidor y administrador).
 import '../styles/orders.css'
+
+// Aplicamos el tema antes de montar React para evitar un parpadeo claro→oscuro.
+applyTheme(getInitialTheme())
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

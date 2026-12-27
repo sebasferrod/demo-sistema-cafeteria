@@ -7,6 +7,8 @@
  * ruta actual, para resaltar dónde está el visitante.
  */
 import { Link, NavLink } from 'react-router-dom'
+import { THEME_OSCURO } from '../lib/theme.js'
+import { useTheme } from '../lib/useTheme.js'
 
 /** Enlaces del menú. Si se agrega otra maqueta, se suma acá y en App.jsx. */
 const NAV_LINKS = [
@@ -20,6 +22,11 @@ function navLinkClass({ isActive }) {
 }
 
 export default function TopMenu() {
+  // Tema global (claro/oscuro): el hook lee la preferencia y el botón la invierte.
+  const { theme, toggleTheme } = useTheme()
+  const esOscuro = theme === THEME_OSCURO
+  const etiquetaTema = esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+
   return (
     <header className="top-menu">
       <div className="top-menu__inner">
@@ -38,6 +45,16 @@ export default function TopMenu() {
               {link.label}
             </NavLink>
           ))}
+
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={etiquetaTema}
+            title={etiquetaTema}
+          >
+            <span aria-hidden="true">{esOscuro ? '☀️' : '🌙'}</span>
+          </button>
         </nav>
       </div>
     </header>
