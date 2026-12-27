@@ -14,7 +14,7 @@ No tiene servidor ni base de datos: los datos del visitante se guardan en el **l
 | Base compartida: portada, menú superior, estilos, store, catálogo, docs y guía | ✅ Listo |
 | Maqueta del cliente consumidor: menú, carrito, pedido, edición, cuenta y pago simulado | ✅ Listo |
 | Maqueta del cliente administrador (núcleo: mapa, cola, panel y cobro) | ✅ Listo |
-| Extras del administrador: mesas esclavas, edición del mapa, agregar pedidos, cancelaciones y descuentos | ⏳ Pendiente |
+| Extras del administrador: mesas esclavas, edición del mapa, agregar pedidos, cancelaciones y descuentos | ✅ Listo |
 
 ## Cómo correrla
 
@@ -37,7 +37,7 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 | `/#/` | Portada con los enlaces a las dos maquetas |
 | `/#/consumidor` | Selector de mesa; después abre la maqueta del cliente |
 | `/#/consumidor?mesa=3` | Maqueta del cliente para la mesa 3 (equivale al QR de la mesa) |
-| `/#/administrador` | Maqueta del cliente administrador: mapa de mesas, cola de pedidos y panel de la orden |
+| `/#/administrador` | Maqueta del cliente administrador: mapa de mesas (con botón "Editar mapa"), cola de pedidos y panel de la orden |
 
 ## Estructura del proyecto
 
@@ -77,8 +77,10 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  │  │  └─ PaymentSimulation.jsx  Modal de pago simulado (Mercado Pago)
 │  │  └─ admin/
 │  │     ├─ TableMap.jsx        Mapa de mesas con colores por estado y leyenda
+│  │     ├─ TableEditor.jsx     Editor del mapa: agregar, editar y eliminar mesas
 │  │     ├─ OrdersQueue.jsx     Cola de pedidos pendientes por antigüedad
-│  │     └─ OrderPanel.jsx      Panel de la orden: preparar, despachar y cobrar
+│  │     ├─ OrderPanel.jsx      Panel de la orden: preparar, despachar, cancelar, agregar, unir y cobrar
+│  │     └─ AddItemsForm.jsx    Formulario del mostrador para agregar pedidos a la orden
 │  └─ pages/
 │     ├─ Home.jsx               Portada
 │     ├─ ConsumerMockup.jsx     Cliente consumidor: mesa por URL ("?mesa=N")
@@ -92,6 +94,7 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  └─ guia-lectura-codigo.md    Guía didáctica de lectura del código
 ├─ odd/tasks/maqueta-base.md    Feature document del primer entregable (ODD)
 ├─ odd/tasks/maqueta-admin.md   Feature document del entregable del administrador (ODD)
+├─ odd/tasks/maqueta-admin-extras.md  Feature document de los extras del administrador (ODD)
 └─ public/favicon.svg           Ícono ☕
 ```
 

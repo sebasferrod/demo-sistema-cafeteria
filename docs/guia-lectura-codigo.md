@@ -22,7 +22,8 @@ index.html
                            │                       └─ PaymentSimulation (modal)
                            ├─ AdminMockup ─┬─ OrdersQueue (cola de pendientes)
                            │                ├─ TableMap (mapa de mesas)
-                           │                └─ OrderPanel (panel a pantalla completa)
+                           │                ├─ OrderPanel (panel a pantalla completa + AddItemsForm)
+                           │                └─ TableEditor (editor del mapa, modal)
                            └─ NotFound
 ```
 
@@ -54,7 +55,7 @@ data/salon.json ─────► src/store.js (acciones + persistencia) ──
 | **Lógica pura vs efectos** | `orders.js` vs `store.js`, componentes | Las funciones puras reciben datos y devuelven datos nuevos sin tocar localStorage ni React; los efectos (persistir, notificar, cambiar estado) viven en el store y en los componentes. |
 | **Estado derivado** | `getOrderState`, `getTableState`, `getPendingQueue`, `isPedidoEditable` | En vez de guardar un estado que pueda desincronizarse, se calcula a partir de los pedidos y las banderas de la orden cada vez que se necesita. |
 | **Derivación vs. guardar** | `orders.js` vs. `store.js` | Guardar es persistir un dato en el estado (una orden, un pedido); derivar es calcularlo al vuelo desde lo guardado. Si un dato se puede derivar, no se guarda: así no se desincroniza (p. ej. el estado de una mesa nunca se guarda). |
-| **Selector puro** | `getTableState`, `getPendingQueue`, `useStore(selector)` | Función que recibe datos (o el estado) y devuelve una parte derivada sin modificar nada. `getTableState(ordenes, mesaId)` devuelve el estado de una mesa; `useStore((s) => s.ordenes)` selecciona una parte del store. |
+| **Selector puro** | `getTableState`, `getPendingQueue`, `useStore(selector)` | Función que recibe datos (o el estado) y devuelve una parte derivada sin modificar nada. `getTableState(ordenes, mesaId, mesas)` devuelve el estado de una mesa (si es esclava, el de su principal); `useStore((s) => s.ordenes)` selecciona una parte del store. |
 | **Hook con `useEffect` / `setInterval`** | `useNow` | `useEffect` ejecuta código después de renderizar (crear un temporizador) y devuelve una función de limpieza que React llama al desmontar (apagar el temporizador). |
 | **Snapshot** | `buildPedidos` | Copia de los datos del producto (nombre, precio unitario, `requierePreparacion`) tomada al enviar el pedido, para que un cambio posterior del catálogo no altere la cuenta. |
 
@@ -109,7 +110,7 @@ Hay cuatro hojas de estilo, cada una con su responsabilidad:
   7. Un `@media (max-width: 640px)` para pantallas chicas.
 - **`orders.css`** (lo importa `main.jsx`) tiene los estilos que **comparten** el consumidor y el administrador: la tarjeta de orden (`.order-card`), los grupos de pedidos (`.order-group`), las filas de pedido (`.order-list`, `.order-item`) y los badges de estado (`.estado-badge--*`). Antes vivían en `consumer.css` y se movieron acá (D28).
 - **`consumer.css`** (lo importa `ConsumerMockup.jsx`) es el estilo propio del consumidor: cabecera, selector de mesa, menú en tarjetas, carrito, modal de pago y los controles de cantidad.
-- **`admin.css`** (lo importa `AdminMockup.jsx`) es el estilo del administrador: estructura de la página, cola de pedidos, mapa de mesas, panel de la orden, formulario de cobro y `.button--xs` para las acciones chicas de cada pedido.
+- **`admin.css`** (lo importa `AdminMockup.jsx`) es el estilo del administrador: estructura de la página, cola de pedidos, mapa de mesas, panel de la orden, formulario de cobro y `.button--xs` para las acciones chicas de cada pedido. La sección "5b. Extras del administrador" agrega los estilos de agregar pedidos (`.add-items*`), mesas unidas (`.slaves*`), pedidos cancelados (`.order-item--cancelled`), total final del cobro (`.charge__total--final`) y editor del mapa (`.table-editor*`, `.field--tiny`, `.field--qty`).
 
 **Para mirar:** los colores de estado de mesa están definidos una sola vez como variables en `global.css` y los usan las clases `.table-tile--*` y `.legend-dot--*` de `admin.css`.
 
@@ -118,7 +119,7 @@ Hay cuatro hojas de estilo, cada una con su responsabilidad:
 - `productos.json` tiene `categorias` y `productos`. Cada producto tiene: `id`, `nombre`, `categoria`, `precio`, `descripcion`, `emoji`, `requierePreparacion` y `disponible`.
   - `requierePreparacion: true` marca los elaborados en el momento: una vez que empiezan a prepararse, el pedido ya no se puede editar (regla del anteproyecto).
   - `requierePreparacion: false` marca bebidas envasadas y comidas almacenables (porciones de torta, medialunas, facturas): no pasan por preparación y se pueden editar hasta que se despachan.
-- `salon.json` tiene el nombre del local, la lista de `mozos` y la lista de `mesas` (número, sillas y posición `fila`/`columna` que usa el mapa de mesas). Cada mesa tiene `id` (`mesa-1`, `mesa-2`, ...) además de su número, y `esclavaDe` (reservado para las mesas unidas, fuera del núcleo).
+- `salon.json` tiene el nombre del local, la lista de `mozos` y la lista de `mesas` (número, sillas y posición `fila`/`columna` que usa el mapa de mesas). Cada mesa tiene `id` (`mesa-1`, `mesa-2`, ...) además de su número, y `esclavaDe`: `null` cuando la mesa no está unida o el id de la mesa principal cuando funciona como esclava. El editor del mapa puede cambiar estas mesas desde la interfaz y los cambios se persisten en el store.
 
 **Para mirar:** el precio es un número entero en pesos (`ARS`), sin centavos. Cuando se muestran totales, se formatean con `formatPrice` de `src/lib/format.js`.
 
@@ -134,7 +135,7 @@ Vocabulario que usa:
 Qué exporta:
 
 1. **Constantes de estado.**
-   - Pedido: `PEDIDO_PENDIENTE = 'pendiente'`, `PEDIDO_EN_PREPARACION = 'en_preparacion'`, `PEDIDO_DESPACHADO = 'despachado'`.
+   - Pedido: `PEDIDO_PENDIENTE = 'pendiente'`, `PEDIDO_EN_PREPARACION = 'en_preparacion'`, `PEDIDO_DESPACHADO = 'despachado'`, `PEDIDO_CANCELADO = 'cancelado'`.
    - Orden: `ORDEN_PENDIENTE`, `ORDEN_EN_PREPARACION`, `ORDEN_DESPACHADA`, `ORDEN_CUENTA_SOLICITADA`, `ORDEN_CERRADA`.
    - Mesa: `MESA_LIBRE = 'libre'`, `MESA_PENDIENTE = 'pendiente'`, `MESA_EN_PREPARACION = 'en_preparacion'`, `MESA_DESPACHADA = 'despachada'`, `MESA_CUENTA_SOLICITADA = 'cuenta_solicitada'`.
 
@@ -146,24 +147,30 @@ Qué exporta:
    - **copia del producto** `nombre`, `precioUnitario` y `requierePreparacion` (snapshot), más `productoId`, `cantidad`, `estado: 'pendiente'` y `agregadoEn`;
    - devuelve `{ pedidos, secuenciaPedidos }`.
 
-4. **`getOrderTotal(orden)`** — suma `precioUnitario × cantidad` de todos los pedidos. Una orden sin pedidos da 0.
+4. **`getOrderTotal(orden)`** — suma `precioUnitario × cantidad` de todos los pedidos **no cancelados**. Los cancelados quedan en la orden como historial, pero no suman; una orden sin pedidos activos da 0.
 
 5. **`getOrderState(orden)`** — el estado de la orden **se deriva** de sus pedidos y banderas, no se guarda. El orden de las comprobaciones es la prioridad:
    `cerrada > cuenta_solicitada > pendiente > en_preparacion > despachada`.
-   Si hay al menos un pedido pendiente, la orden está pendiente; si no hay pendientes pero hay alguno en preparación, está en preparación; si todos se despacharon, está despachada.
+   Primero filtra los pedidos cancelados (no se atienden). Si hay al menos un pedido pendiente, la orden está pendiente; si no hay pendientes pero hay alguno en preparación, está en preparación; si todos los pedidos activos se despacharon, está despachada. Una orden con **todos** los pedidos cancelados se considera `despachada`: no queda nada por atender y está lista para cobrar.
 
-6. **Editabilidad.**
+6. **Editabilidad y cancelación.**
    - `isOrderEditable(orden)` es verdadero solo si la orden no está cerrada (`cerradaEn`) y no tiene la cuenta pedida (`cuentaSolicitada`).
    - `isPedidoEditable(orden, pedido)` es verdadero solo si la orden es editable y el pedido sigue `pendiente`. Cuando el pedido pasa a `en_preparacion` queda bloqueado (regla del anteproyecto).
+   - `isPedidoCancelable(pedido)` es verdadero solo si el pedido está `pendiente` o `en_preparacion`: lo ya despachado no se cancela.
 
 7. **`getActiveOrderForTable(ordenes, mesaId)`** — busca la orden abierta de una mesa (misma `mesaId` y sin `cerradaEn`) o devuelve `null`. Es la función que usan tanto la página consumidor como el selector de mesa para saber si una mesa está ocupada.
 
-8. **`getTableState(ordenes, mesaId)`** — el **estado de una mesa** para el mapa del administrador. Es un **selector puro**: recibe la lista de órdenes y el id de la mesa, y devuelve uno de los cinco estados de mesa (`MESA_LIBRE`, `MESA_PENDIENTE`, `MESA_EN_PREPARACION`, `MESA_DESPACHADA`, `MESA_CUENTA_SOLICITADA`).
-   - Primero busca la orden abierta con `getActiveOrderForTable`; si no hay, devuelve `MESA_LIBRE`.
-   - Si hay orden, traduce `getOrderState(orden)`: `cuenta_solicitada` → `MESA_CUENTA_SOLICITADA`, `pendiente` → `MESA_PENDIENTE`, `en_preparacion` → `MESA_EN_PREPARACION`, `despachada` → `MESA_DESPACHADA`.
-   - **Nunca se guarda un estado de mesa**: se calcula en cada render desde las órdenes (D22). Así el color del mapa no puede quedar desactualizado.
+8. **Mesas unidas (esclavas).**
+   - `getMasterTableId(mesas, mesaId)` devuelve el id de la mesa principal: si la mesa tiene `esclavaDe`, devuelve esa principal; si no, devuelve la misma mesa. Es lo que permite que clickear una esclava abra la orden de su principal.
+   - `getSlaveTables(mesas, masterMesaId)` devuelve las mesas cuyo `esclavaDe` es esa principal (la lista de esclavas actuales).
 
-9. **`getPendingQueue(ordenes)`** — la **cola de pedidos pendientes** para el costado del mapa. Otro selector puro:
+9. **`getTableState(ordenes, mesaId, mesas = [])`** — el **estado de una mesa** para el mapa del administrador. Es un **selector puro**: recibe la lista de órdenes, el id de la mesa y opcionalmente las mesas (para resolver uniones), y devuelve uno de los cinco estados de mesa (`MESA_LIBRE`, `MESA_PENDIENTE`, `MESA_EN_PREPARACION`, `MESA_DESPACHADA`, `MESA_CUENTA_SOLICITADA`).
+   - Primero resuelve la principal con `getMasterTableId(mesas, mesaId)`: una mesa esclava toma el estado de la de su principal.
+   - Busca la orden abierta de esa principal con `getActiveOrderForTable`; si no hay, devuelve `MESA_LIBRE`.
+   - Si hay orden, traduce `getOrderState(orden)`: `cuenta_solicitada` → `MESA_CUENTA_SOLICITADA`, `pendiente` → `MESA_PENDIENTE`, `en_preparacion` → `MESA_EN_PREPARACION`, `despachada` → `MESA_DESPACHADA`.
+   - **Nunca se guarda un estado de mesa**: se calcula en cada render desde las órdenes y las uniones (D22, D35). Así el color del mapa no puede quedar desactualizado.
+
+10. **`getPendingQueue(ordenes)`** — la **cola de pedidos pendientes** para el costado del mapa. Otro selector puro:
    - recorre solo las órdenes abiertas (`!orden.cerradaEn`) y se queda con los pedidos en estado `pendiente` (incluye los de órdenes con cuenta solicitada);
    - devuelve `[{ orden, pedido }]` ordenado por `agregadoEn` ascendente: primero el que espera hace más tiempo, y a igual hora desempata por id;
    - no guarda tiempos de espera: solo devuelve los datos de origen para que la vista calcule `formatElapsed(pedido.agregadoEn, now)`.
@@ -225,35 +232,56 @@ Al final de `store.js` hay una sección separada con las únicas funciones que m
 
 1. **`sendOrder(mesaId, cartItems)`** — envía al local los productos del carrito de una mesa. Devuelve `true` si aplicó el envío y `false` si lo ignoró.
    - Si el carrito está vacío o la mesa no existe, ignora.
-   - Si la mesa ya tiene una orden abierta, agrega los nuevos pedidos a esa misma orden (usando `secuenciaPedidos` como `secuenciaInicial`) y actualiza la secuencia.
+   - Si la mesa es **esclava** de otra, el destino es su mesa principal (`getMasterTableId`): la cuenta vive siempre en la principal y una esclava nunca tiene orden propia.
+   - Si la mesa (o su principal) ya tiene una orden abierta, agrega los nuevos pedidos a esa misma orden (usando `secuenciaPedidos` como `secuenciaInicial`) y actualiza la secuencia.
    - Si la orden abierta ya tiene la cuenta pedida, no deja agregar más pedidos.
    - Si la mesa no tiene orden abierta, crea una nueva con `id: orden-N`, `numero: N`, `mesaId`, pedidos, `creadaEn`, `cuentaSolicitada: false`, `cuentaSolicitadaEn: null`, `cerradaEn: null` y `secuenciaPedidos`, y avanza `proximoNumeroOrden`.
 
 2. **`updateOrderItemQuantity(orderId, itemId, cantidad)`** — cambia la cantidad de un pedido. Ignora cantidades inválidas (no enteras o menores a 1), órdenes o pedidos inexistentes, pedidos no editables según `isPedidoEditable`, y cambios que dejan la misma cantidad.
 
-3. **`removeOrderItem(orderId, itemId)`** — quita un pedido solo si es editable. Si era el último pedido de la orden, elimina la orden completa y la mesa queda libre; si quedan otros, reemplaza la lista de pedidos.
+3. **`removeOrderItem(orderId, itemId)`** — quita un pedido solo si es editable. Si era el último pedido de la orden, elimina la orden completa, libera las mesas esclavas (la orden terminó) y la mesa queda libre; si quedan otros, reemplaza la lista de pedidos.
 
 4. **`requestBill(orderId)`** — marca `cuentaSolicitada: true` y guarda `cuentaSolicitadaEn`. Ignora órdenes inexistentes, ya cerradas, con la cuenta ya pedida o sin pedidos. A partir de acá la orden queda bloqueada para edición y el carrito del consumidor se deshabilita.
 
-5. **`payOrder(orderId)`** — cierra la orden después del pago simulado: marca `cuentaSolicitada: true` (si no lo estaba, también completa `cuentaSolicitadaEn`) y guarda `cerradaEn`. Ignora órdenes inexistentes o ya cerradas. Las órdenes cerradas quedan como historial y ya no cuentan como orden activa, así que la mesa se libera y un nuevo envío crea la orden siguiente.
+5. **`payOrder(orderId)`** — cierra la orden después del pago simulado: marca `cuentaSolicitada: true` (si no lo estaba, también completa `cuentaSolicitadaEn`) y guarda `cerradaEn`. Ignora órdenes inexistentes o ya cerradas. Las órdenes cerradas quedan como historial y ya no cuentan como orden activa, así que la mesa se libera y un nuevo envío crea la orden siguiente. También libera las mesas esclavas de la mesa (`esclavaDe: null`): al finalizar la orden las unidas vuelven a estar libres.
 
 Las tres acciones siguientes son del **cliente administrador (mostrador)**:
 
 6. **`prepareOrderItems(orderId, pedidoIds?)`** — manda a preparar pedidos pendientes: pasa su `estado` a `en_preparacion` y guarda `preparacionIniciadaEn`.
-   - Si se pasa `pedidoIds` (un array), solo cambia esos ids; si se omite o viene vacío, manda **todos los pendientes** de la orden.
+   - Si se pasa `pedidoIds` (un array), solo cambia esos ids; si se omite (`undefined`), manda **todos los pendientes** de la orden. Un array vacío no cambia nada (D31).
    - Ignora órdenes inexistentes o cerradas y pedidos que no estén `pendiente`. Si ningún pedido cambió, devuelve `prev`.
 
 7. **`dispatchOrderItems(orderId, pedidoIds?)`** — marca pedidos como despachados (guardando `despachadoEn`).
    - Acepta pedidos en preparación **y también pendientes**: un producto con `requierePreparacion: false` puede pasar directo de `pendiente` a `despachado` (D24).
    - Misma lógica de `pedidoIds`: si se pasa, solo esos; si se omite, todos los no despachados de la orden.
+   - Los pedidos **cancelados nunca cambian** (ni con ids): despachar no revive una cancelación.
    - Los pedidos despachados dejan de estar pendientes, así que desaparecen de la cola.
 
-8. **`chargeOrder(orderId, { mozoId, propina })`** — cobra la orden y libera la mesa (D26).
-   - Valida que exista un mozo del salón con ese `mozoId`, que la `propina` sea un entero ≥ 0 y que la orden tenga pedidos y no esté cerrada; si falla, devuelve `prev` sin cambios.
-   - Marca `cuentaSolicitada: true` (si no lo estaba, completa `cuentaSolicitadaEn`), guarda `cerradaEn` y deja una foto en `cobro: { mozoId, mozoNombre, propina, total, cobradaEn }`.
+8. **`chargeOrder(orderId, { mozoId, propina, descuento = 0 })`** — cobra la orden y libera la mesa (D26, D33).
+   - Valida que exista un mozo del salón con ese `mozoId`, que la `propina` sea un entero ≥ 0, que la orden tenga pedidos y no esté cerrada, y que el `descuento` sea un entero entre 0 y el subtotal de la orden (`getOrderTotal`); si falla algo, devuelve `prev` sin cambios.
+   - Marca `cuentaSolicitada: true` (si no lo estaba, completa `cuentaSolicitadaEn`), guarda `cerradaEn` y deja una foto en `cobro: { mozoId, mozoNombre, propina, descuento, subtotal, total, cobradaEn }`, donde `total = subtotal - descuento`.
    - Como `cerradaEn` la vuelve cerrada, un segundo cobro sobre la misma orden se ignora: la acción es **idempotente**.
+   - Al cerrar la orden libera las mesas esclavas de la mesa (con el helper interno `liberarEsclavas`).
 
-**Para mirar:** fijate que las acciones casi no contienen reglas de negocio: preguntan a `orders.js` (`buildPedidos`, `getActiveOrderForTable`, `isPedidoEditable`, `getOrderTotal`) y se ocupan solo de actualizar el estado de forma inmutable y persistir. La excepción son las validaciones de `chargeOrder` (mozo y propina), que también podrían moverse a `orders.js` si crecen.
+Las acciones de los **extras del administrador** son:
+
+9. **`cancelOrderItem(orderId, pedidoId)`** — cancela un pedido de la orden (D32).
+   - Ignora órdenes inexistentes o cerradas y pedidos inexistentes o no cancelables según `isPedidoCancelable` (solo `pendiente` o `en_preparacion`).
+   - Cambia el pedido a `estado: 'cancelado'` y guarda `canceladoEn`. El pedido queda en la orden como historial, pero `getOrderTotal` y `getOrderState` lo ignoran; tampoco lo despacha `dispatchOrderItems` ni lo lista el modal de pago del consumidor.
+
+10. **`setSlaveTables(masterMesaId, slaveIds)`** — actualiza las mesas unidas a una principal (D34).
+    - `slaveIds` es la **lista completa** de esclavas que debe tener la principal: las que ya no están se liberan (`esclavaDe: null`).
+    - Si alguna validación falla devuelve `prev`: la principal debe existir, no ser esclava de otra y tener orden activa; cada esclava debe existir, no ser la principal, no tener orden propia ni esclavas propias, y no estar tomada por otra principal con orden activa.
+
+11. **`addTable({ numero, sillas, fila, columna })`** — agrega una mesa al mapa (D37).
+    - Valida número entero ≥ 1 y único, sillas entero 1..20, fila y columna enteros ≥ 1; si no, devuelve `prev`.
+    - Genera el id `mesa-N` con el primer número libre y guarda la mesa con `esclavaDe: null`.
+
+12. **`updateTable(mesaId, cambios)`** — edita número, sillas, fila y/o columna de una mesa existente. Solo cambia los campos presentes en `cambios`; si alguno es inválido (o el número choca con otra mesa), no aplica nada.
+
+13. **`removeTable(mesaId)`** — elimina una mesa del mapa. No elimina si la mesa tiene orden activa ni si es principal de alguna esclava (`getSlaveTables`); en esos casos devuelve `prev`.
+
+**Para mirar:** fijate que las acciones casi no contienen reglas de negocio: preguntan a `orders.js` (`buildPedidos`, `getActiveOrderForTable`, `isPedidoEditable`, `isPedidoCancelable`, `getOrderTotal`, `getSlaveTables`) y se ocupan solo de actualizar el estado de forma inmutable y persistir. Las validaciones de `chargeOrder`, `setSlaveTables` y del editor del mapa viven ahí porque necesitan la foto completa del estado (mozos, órdenes, mesas) antes de aplicar el cambio.
 
 ### 10. `src/lib/format.js` — precios, hora y tiempo de espera
 
@@ -292,8 +320,8 @@ export function useNow(intervalMs = 1000) {
 
 Todos corren en Node con Vitest, sin navegador:
 
-- `orders.test.js` prueba el catálogo, `buildPedidos` (snapshot de datos, continuación de la secuencia de ids, producto desconocido), `getOrderTotal`, la prioridad de `getOrderState`, la editabilidad según estado de pedido y banderas de la orden, `getActiveOrderForTable` (ignora cerradas y de otras mesas), `getTableState` (libre, pendiente, en preparación, despachada y cuenta solicitada, mirando solo la mesa consultada) y `getPendingQueue` (solo pendientes de órdenes abiertas, ordenados del más antiguo al más reciente, y vacía si no hay).
-- `store.test.js` prueba la base del store y además las acciones de órdenes del consumidor (crear la orden, sumar pedidos a la misma orden, carrito vacío, bloqueo con cuenta pedida, editar/quitar pendientes, ignorar pedidos en preparación, borrar la orden al quitar el último pedido, pedir cuenta y pago con cierre y nueva orden en la misma mesa) y las del administrador (`prepareOrderItems` por id y sin ids, `dispatchOrderItems` desde preparación y directo desde pendiente, sin ids, `chargeOrder` con mozo/propina/total, rechazo de mozo inexistente o propina inválida, y orden ya cerrada).
+- `orders.test.js` prueba el catálogo, `buildPedidos` (snapshot de datos, continuación de la secuencia de ids, producto desconocido), `getOrderTotal` (ignora cancelados), la prioridad de `getOrderState` (ignora cancelados y considera `despachada` una orden con todos los pedidos cancelados), `isPedidoCancelable`, la editabilidad según estado de pedido y banderas de la orden, `getActiveOrderForTable` (ignora cerradas y de otras mesas), `getMasterTableId`/`getSlaveTables`, `getTableState` (libre, pendiente, en preparación, despachada y cuenta solicitada, mirando solo la mesa consultada y resolviendo esclavas con `mesas`) y `getPendingQueue` (solo pendientes de órdenes abiertas, ordenados del más antiguo al más reciente, y vacía si no hay).
+- `store.test.js` prueba la base del store y además las acciones de órdenes del consumidor (crear la orden, sumar pedidos a la misma orden, carrito vacío, bloqueo con cuenta pedida, editar/quitar pendientes, ignorar pedidos en preparación, borrar la orden al quitar el último pedido, pedir cuenta y pago con cierre —con liberación de esclavas— y nueva orden en la misma mesa) y las del administrador (`prepareOrderItems` por id y sin ids, `dispatchOrderItems` desde preparación y directo desde pendiente, sin ids, `chargeOrder` con mozo/propina/total, rechazo de mozo inexistente, propina inválida y descuento inválido, orden ya cerrada; `cancelOrderItem`, `setSlaveTables`, `addTable`, `updateTable` y `removeTable`).
 - `format.test.js` verifica el formato de pesos con separador de miles y sin centavos, la hora `"HH:MM"` y el tiempo transcurrido en sus tres tramos (menos de 1 min, minutos, horas y minutos) y que nunca sea negativo.
 - Comparten el patrón de `createMemoryStorage()` (un `localStorage` falso en un `Map`) y `vi.stubGlobal('localStorage', ...)`.
 
@@ -416,51 +444,82 @@ Es la columna izquierda con las tarjetas de los pedidos pendientes. Recibe `cola
 
 **Para mirar:** la tarjeta recibe `now` por prop en lugar de usar `useNow` ella misma. Así el temporizador vive en un solo componente (`AdminMockup`) y no uno por tarjeta.
 
-### 22. `src/components/admin/OrderPanel.jsx` — el panel de la orden
+### 22. `src/components/admin/AddItemsForm.jsx` — agregar pedidos desde el mostrador
 
-Es el modal a pantalla completa que se abre sobre el mapa (D27). Recibe `orden`, `mesa`, `mozos`, `onClose`, `onPrepare`, `onDispatch` y `onCharge`.
+Es el formulario que permite al mozo cargar productos como en la cafetería clásica (S3, D36). Recibe `onAdd` y `disabled`.
 
-- Igual que `OrderSummary`, calcula `estado = getOrderState(orden)` y `total = getOrderTotal(orden)` en cada render.
-- Agrupa los pedidos con `GRUPOS` (pendientes, en preparación, despachados) y muestra, por pedido, `cantidad × nombre`, precio unitario, subtotal y los botones de acción según su estado:
+- Lee los productos con `getProductos()` y guarda en estado local `productoId` (arranca con el primer producto) y `cantidad` (string `'1'`, porque el `<input>` es controlado).
+- `handleSubmit` frena el envío del formulario, valida que la cantidad sea un entero ≥ 1, llama a `onAdd([{ productoId, cantidad }])` y resetea la cantidad a `'1'`. No modifica el catálogo ni el store directement.
+- Si `disabled` es verdadero (la cuenta ya fue pedida) deshabilita el `<select>`, el input y el botón, y muestra el aviso de que no se pueden agregar más pedidos.
+
+**Para mirar:** el componente solo arma el item; en `AdminMockup` el `onAdd` se conecta a `sendOrder(mesaId, items)`, la misma acción que usa el consumidor. Por eso sumar un pedido desde el mostrador crea un `orden-N-pM` nuevo pendiente en la misma orden y se persiste igual que cualquier otro.
+
+### 23. `src/components/admin/TableEditor.jsx` — el editor del mapa
+
+Es el modal que se abre con el botón «Editar mapa» (S2, D37, D38). Recibe `mesas`, `onAdd`, `onUpdate`, `onRemove` y `onClose`.
+
+- La lista de mesas muestra por fila el id y cuatro inputs de número, sillas, fila y columna. Son **no controlados** (`defaultValue` y una `key` derivada del valor) y aplican el cambio en `onBlur`, no en cada tecla: `handleBlur` valida que sea entero ≥ 1 y distinto del actual, y llama a `onUpdate(mesa.id, { [campo]: valor })`.
+- Cada fila tiene un botón «Eliminar» que llama a `onRemove(mesa.id)`. El store se niega si la mesa tiene orden activa o si es principal de esclavas.
+- El formulario «Agregar mesa» es controlado (`nueva` con número, sillas, fila y columna). `handleAdd` valida que todos sean enteros ≥ 1 y que el número no exista ya (si no, muestra un error con `role="alert"`); si está bien llama a `onAdd(datos)` y limpia el formulario. El store vuelve a validar todo, incluido el rango de sillas 1..20.
+
+**Para mirar:** las reglas de verdad están en `store.js` (`addTable`, `updateTable`, `removeTable`); el editor solo valida lo básico para dar un mensaje claro y después delega. Los cambios se persisten en localStorage como cualquier otra acción del store.
+
+### 24. `src/components/admin/OrderPanel.jsx` — el panel de la orden
+
+Es el modal a pantalla completa que se abre sobre el mapa (D27). Recibe `orden`, `mesa`, `mozos`, `esclavas`, `candidatas`, `onClose`, `onPrepare`, `onDispatch`, `onCancelItem`, `onAddItems`, `onSetSlaves` y `onCharge`.
+
+- Igual que `OrderSummary`, calcula `estado = getOrderState(orden)`, `total = getOrderTotal(orden)` (sin cancelados) y `totalDespachado = getDispatchedTotal(orden)` en cada render.
+- Agrupa los pedidos con `GRUPOS` (pendientes, en preparación, despachados y **cancelados**) y muestra, por pedido, `cantidad × nombre`, precio unitario, subtotal y los botones de acción según su estado:
   - un pedido **pendiente** ofrece «Mandar a preparar» y «Despachar» (este último para productos sin preparación);
   - uno **en preparación** ofrece «Marcar despachado»;
-  - uno **despachado** no ofrece acciones.
+  - uno **despachado** no ofrece acciones;
+  - un pedido cancelado aparece con la clase `order-item--cancelled` (tachado) y no suma al total;
+  - si `isPedidoCancelable(pedido)` es verdadero (pendiente o en preparación) ofrece «Cancelar», que llama a `onCancelItem(pedido.id)`.
 - Arriba tiene las acciones **grupales**: «Mandar a preparar todo» manda los ids de todos los pendientes y «Marcar despachado todo» los de todos los no despachados. Si no hay nada que hacer, el botón queda deshabilitado.
 - Si la orden tiene `cuentaSolicitada` avisa que la mesa está lista para cobrar.
 - Después de los grupos muestra el **total acumulado de despachados** (`getDispatchedTotal`): el monto de los pedidos ya entregados. Los pendientes y en preparación se ven solo con su monto individual, como pide el anteproyecto.
-- Al pie está el **formulario de cobro**: un `<select>` con los mozos del salón (`mozos`), un `<input type="number">` para la propina y el **total de la cuenta** (`getOrderTotal`, lo que se cobra). `handleCharge` convierte la propina vacía en 0 y valida que sea un entero ≥ 0 (si no, muestra el error y no llama al padre); si está bien, llama a `onCharge({ mozoId, propina })`.
-- El estado local (`mozoId`, `propina`, `error`) se pierde al cerrar el panel, que es lo deseado.
+- La sección **Agregar pedidos a la orden** monta `<AddItemsForm onAdd={onAddItems} disabled={orden.cuentaSolicitada} />`.
+- La sección **Mesas unidas** lista `esclavas` con un botón «Desunir» por cada una (llama a `onSetSlaves` con la lista sin esa mesa) y, si hay `candidatas`, un `<select>` + botón «Unir mesa» que arma la lista actual más la elegida.
+- Al pie está el **formulario de cobro**: un `<select>` con los mozos del salón (`mozos`), inputs para propina y **descuento** (ambos opcionales), el **total de la cuenta**, la línea de descuento si aplica y el **total a cobrar**.
+  - `descuentoValido` exige un entero entre 0 y el total de la cuenta; `totalACobrar` es `total - descuento` cuando es válido.
+  - `handleCharge` convierte propina y descuento vacíos en 0, valida propina entera ≥ 0 y descuento válido (si no, muestra el error y no llama al padre); si está bien llama a `onCharge({ mozoId, propina, descuento })`.
+- El estado local (`mozoId`, `propina`, `descuento`, `mesaElegida`, `error`) vive en el panel y se reinicia con la `key` de la orden cuando el panel cambia de cuenta.
 
-**Para mirar:** el panel no llama al store: recibe la orden por props y avisa con callbacks. `onPrepare` y `onDispatch` reciben **una lista de ids** o `undefined` (que significa "todos"); un array vacío no hace nada. Los botones individuales arman `[pedido.id]` y los grupales arman el array completo.
+**Para mirar:** el panel no llama al store: recibe la orden por props y avisa con callbacks. `onPrepare` y `onDispatch` reciben **una lista de ids** o `undefined` (que significa "todos"); un array vacío no hace nada. Los botones individuales arman `[pedido.id]` y los grupales arman el array completo. `onSetSlaves` recibe siempre la lista **completa** de esclavas que debe quedar.
 
-### 23. `src/pages/AdminMockup.jsx` — el orquestador del mostrador
+### 25. `src/pages/AdminMockup.jsx` — el orquestador del mostrador
 
 Es la página que une todo el administrador:
 
 1. `const state = useStore()` lee el estado del local (mesas, mozos, órdenes).
 2. `const now = useNow(1000)` provee la hora que avanza cada segundo para la cola.
-3. `selectedOrderId` es el único estado local: la orden que se muestra en el panel (`null` = panel cerrado).
-4. Deriva dos cosas en cada render: `cola = getPendingQueue(state.ordenes)` y `mesasEnMapa = state.mesas.map((mesa) => ({ ...mesa, estado: getTableState(state.ordenes, mesa.id) }))`. También arma `mesasPorId` para mostrar el número de mesa.
-5. `handleSelectMesa(mesa)` busca la orden activa con `getActiveOrderForTable` y abre el panel solo si la mesa tiene una (`setSelectedOrderId(orden.id)`). Las mesas libres no la tienen, y además `TableMap` las deshabilita.
-6. `handleCharge(datosCobro)` llama a `chargeOrder(ordenSeleccionada.id, datosCobro)` y cierra el panel: al liberarse la mesa, el mapa se actualiza solo.
-7. Renderiza el encabezado (con la cantidad de cuentas abiertas), el layout de dos columnas (`OrdersQueue` a la izquierda y `TableMap` a la derecha) y, si hay orden seleccionada, `<OrderPanel />`.
+3. `selectedOrderId` es la orden que se muestra en el panel (`null` = panel cerrado) y `editorOpen` indica si está abierto el editor del mapa.
+4. Deriva en cada render:
+   - `cola = getPendingQueue(state.ordenes)`;
+   - `mesasEnMapa = state.mesas.map((mesa) => ({ ...mesa, estado: getTableState(state.ordenes, mesa.id, state.mesas) }))`, pasando `mesas` para que las esclavas tomen el estado de su principal;
+   - `esclavas = getSlaveTables(state.mesas, ordenSeleccionada.mesaId)` y `candidatas` (mesas libres, sin orden activa, sin esclavas propias y no tomadas por otra principal con orden activa) para las secciones del panel;
+   - `mesasPorId` para mostrar el número de mesa en la cola y el panel.
+5. `handleSelectMesa(mesa)` resuelve la principal con `getMasterTableId(state.mesas, mesa.id)` y busca su orden activa con `getActiveOrderForTable`: así clickear una esclava abre la orden de su principal. Las mesas libres no tienen orden y además `TableMap` las deshabilita.
+6. `handleCharge(datosCobro)` llama a `chargeOrder(ordenSeleccionada.id, datosCobro)` y cierra el panel: al liberarse la mesa (y sus esclavas), el mapa se actualiza solo.
+7. Renderiza el encabezado (con la cantidad de cuentas abiertas y el botón «Editar mapa» que abre `TableEditor`), el layout de dos columnas (`OrdersQueue` a la izquierda y `TableMap` a la derecha) y, si hay orden seleccionada, `<OrderPanel key={ordenSeleccionada.id} ... />`. La `key` reinicia el estado local del panel (propina, descuento, mesa elegida) al cambiar de orden (D40).
+8. Conecta las acciones del panel directo con el store: `prepareOrderItems`, `dispatchOrderItems`, `cancelOrderItem`, `sendOrder` (agregar pedidos reutiliza la acción del consumidor), `setSlaveTables` y `chargeOrder`. Con `editorOpen` renderiza `<TableEditor>` conectado a `addTable`, `updateTable` y `removeTable`.
 
-**Para mirar:** las acciones del panel se conectan directo con el store (`prepareOrderItems`, `dispatchOrderItems`, `chargeOrder`). El estado de las mesas y la cola son **derivaciones** de `state.ordenes`: no hay ningún `useState` para ellos.
+**Para mirar:** las acciones del panel se conectan directo con el store (`prepareOrderItems`, `dispatchOrderItems`, `chargeOrder`, `cancelOrderItem`, `sendOrder`, `setSlaveTables`). El estado de las mesas, la cola y las listas de esclavas/candidatas son **derivaciones** de `state.ordenes` y `state.mesas`: no hay ningún `useState` para ellos.
 
-### 24. `src/pages/AdminMockup.test.jsx` — smoke tests del administrador
+### 26. `src/pages/AdminMockup.test.jsx` — smoke tests del administrador
 
-Siguen el mismo patrón que `ConsumerMockup.test.jsx`: `renderToStaticMarkup`, `MemoryRouter` y un `localStorage` falso en memoria con `resetState()` en `beforeEach`. Tienen dos bloques:
+Siguen el mismo patrón que `ConsumerMockup.test.jsx`: `renderToStaticMarkup`, `MemoryRouter` y un `localStorage` falso en memoria con `resetState()` en `beforeEach`. Usan dos helpers: `render()` para la página y `renderPanel(state)` para el panel con props simuladas. Tienen dos bloques:
 
-- **`AdminMockup`**: sin pedidos muestra la cola vacía («No hay pedidos pendientes») y las mesas libres del salón; después de `sendOrder` muestra la tarjeta con mesa, número de orden, cantidad y el texto «Espera», y el estado «Pedido sin atender».
-- **`OrderPanel`**: arma la orden con `sendOrder`, le pasa la orden, la mesa y los mozos por props, y verifica que aparezcan los grupos, el total formateado, los botones grupales y el formulario de cobro con los mozos del salón.
+- **`AdminMockup`**: sin pedidos muestra la cola vacía («No hay pedidos pendientes»), las mesas libres del salón y el botón «Editar mapa»; después de `sendOrder` muestra la tarjeta con mesa, número de orden, cantidad y el texto «Espera», y el estado «Pedido sin atender».
+- **`OrderPanel`**: arma la orden con `sendOrder`, le pasa la orden, la mesa, los mozos y las props de los extras, y verifica que aparezcan los grupos, el total formateado, los botones grupales, «Cancelar», «Agregar pedidos a la orden», «Mesas unidas», «Descuento (opcional)», «Total a cobrar» y el formulario de cobro con los mozos del salón. Otros casos verifican el total acumulado solo de despachados y que un pedido cancelado aparezca en «Cancelados» con la clase `order-item--cancelled` y fuera del total.
 
 **Para mirar:** como no hay DOM, no se pueden simular clicks (preparar, despachar, cobrar); las acciones se prueban en `store.test.js` y el render en estos smoke tests.
 
-### 25. `src/pages/NotFound.jsx` — la página 404
+### 27. `src/pages/NotFound.jsx` — la página 404
 
 `NotFound` es la página del `path="*"`: se muestra cuando la URL no coincide con ninguna ruta conocida.
 
-`PlaceholderPage.jsx` se eliminó en esta entrega porque ya no quedaban páginas placeholder activas (D29).
+`PlaceholderPage.jsx` se eliminó en una entrega anterior porque ya no quedaban páginas placeholder activas (D29).
 
 ## Flujo completo de una orden en el local
 
@@ -485,8 +544,8 @@ Elegir mesa (?mesa=N o TablePicker)
 OrderSummary ve los estados actualizados
   └─ "Pedir la cuenta" → requestBill
        └─ cuenta_solicitada → mesa ámbar
-                                                  └─ OrderPanel → chargeOrder(mozo, propina)
-                                                       └─ cobro + cerradaEn → mesa libre
+                                                  └─ OrderPanel → chargeOrder(mozo, propina, descuento)
+                                                       └─ cobro + cerradaEn + liberarEsclavas → mesas libres
 ```
 
 1. **Elegir mesa.** `ConsumerMockup` lee `?mesa=N`; si no hay, `TablePicker` permite elegir una mesa del salón. La mesa ya ocupada aparece con "Cuenta abierta" gracias a `getActiveOrderForTable`.
@@ -495,12 +554,15 @@ OrderSummary ve los estados actualizados
 4. **Enviar (`sendOrder`).** Si la mesa no tiene orden abierta, se crea `orden-N` (con `numero` y `proximoNumeroOrden`); si ya tiene, los nuevos pedidos se agregan a esa misma orden con ids `orden-N-pM` que continúan la secuencia. `buildPedidos` guarda el **snapshot** de nombre, precio unitario y `requierePreparacion`, y todos los pedidos nacen `pendiente`.
 5. **Orden en el store.** `setState` guarda en `localStorage` y notifica; `useStore` hace que la interfaz se vuelva a dibujar con la orden nueva. Ahora `getPendingQueue` incluye el pedido y `getTableState` devuelve `pendiente` (rojo).
 6. **Ver y editar pendientes (consumidor).** `OrderSummary` muestra la cuenta separada en pendientes, en preparación y despachados. Los pendientes de una orden abierta son editables: `updateOrderItemQuantity` cambia cantidades y `removeOrderItem` quita un pedido; si se quita el último, la orden se elimina y la mesa se libera. Cuando un pedido pasa a `en_preparacion` (por ejemplo, cuando el administrador lo manda a preparar), `isPedidoEditable` devuelve `false` y la interfaz ya no ofrece controles; los productos con `requierePreparacion: false` pueden saltar de pendiente a despachado sin pasar por preparación, así que se editan hasta ese momento.
-7. **La cola y el mapa (administrador).** `AdminMockup` deriva la cola con `getPendingQueue(state.ordenes)` y el estado de cada mesa con `getTableState(state.ordenes, mesa.id)`. `OrdersQueue` muestra las tarjetas por antigüedad con hora y tiempo de espera que actualiza `useNow`; `TableMap` pinta cada mesa según el estado. Al clickear una tarjeta o una mesa ocupada se abre `OrderPanel`.
+7. **La cola y el mapa (administrador).** `AdminMockup` deriva la cola con `getPendingQueue(state.ordenes)` y el estado de cada mesa con `getTableState(state.ordenes, mesa.id, state.mesas)`. `OrdersQueue` muestra las tarjetas por antigüedad con hora y tiempo de espera que actualiza `useNow`; `TableMap` pinta cada mesa según el estado (las esclavas toman el de su principal). Al clickear una tarjeta o una mesa ocupada se abre `OrderPanel`; si se clickea una esclava, `getMasterTableId` resuelve la principal y abre su orden.
 8. **Mandar a preparar.** Desde el panel, «Mandar a preparar» (individual) pasa `[pedido.id]` a `prepareOrderItems`; «Mandar a preparar todo» pasa todos los ids pendientes. Los pedidos quedan `en_preparacion`, la mesa pasa a magenta y el cliente ya no puede editarlos.
 9. **Despachar.** «Marcar despachado» / «Despachar» llama a `dispatchOrderItems`; los pedidos quedan `despachado` y salen de la cola. La mesa pasa a cian si todos están despachados. El mozo ya llevó los productos a la mesa.
 10. **Pedir la cuenta (consumidor).** `requestBill` marca `cuentaSolicitada`; el estado derivado de la orden pasa a `cuenta_solicitada`, se bloquean nuevas ediciones, el catálogo/carrito se deshabilitan y la mesa pasa a ámbar en el mapa del administrador.
-11. **Cobrar (administrador).** `OrderPanel` muestra el formulario de cobro con el `<select>` de mozos y la propina. Al confirmar llama a `chargeOrder(orden.id, { mozoId, propina })`, que valida, guarda `cobro { mozoId, mozoNombre, propina, total, cobradaEn }` y cierra la orden (`cerradaEn`). La mesa queda libre (verde) y un nuevo pedido crea la orden siguiente.
-12. **Camino alternativo: pago desde el celular (simulado).** "Pagar con Mercado Pago (simulado)" abre `PaymentSimulation`. Al confirmar, `handlePay` llama a `payOrder`, que guarda `cerradaEn` sin registrar mozo ni propina; la mesa también queda libre y se muestra el banner "Pago acreditado (simulado)...". No hace falta pedir la cuenta antes para pagar.
+11. **Cobrar (administrador).** `OrderPanel` muestra el formulario de cobro con el `<select>` de mozos, la propina y el descuento opcional. Al confirmar llama a `chargeOrder(orden.id, { mozoId, propina, descuento })`, que valida (mozo del salón, propina y descuento enteros, descuento ≤ subtotal), guarda `cobro { mozoId, mozoNombre, propina, descuento, subtotal, total, cobradaEn }` con `total = subtotal - descuento` y cierra la orden (`cerradaEn`). También libera las mesas esclavas de la mesa. La mesa queda libre (verde) y un nuevo pedido crea la orden siguiente.
+12. **Camino alternativo: pago desde el celular (simulado).** "Pagar con Mercado Pago (simulado)" abre `PaymentSimulation`. Al confirmar, `handlePay` llama a `payOrder`, que guarda `cerradaEn` sin registrar mozo ni propina y libera las esclavas de la mesa; la mesa también queda libre y se muestra el banner "Pago acreditado (simulado)...". No hace falta pedir la cuenta antes para pagar.
+13. **Extras del mostrador.** En `OrderPanel` el mozo puede agregar pedidos con `AddItemsForm` (que llama a `sendOrder` sobre la mesa de la orden), cancelar pedidos no despachados con «Cancelar» (`cancelOrderItem`: queda en «Cancelados», tachado y fuera de totales y del estado derivado), unir o desunir mesas (`setSlaveTables` con la lista completa) y abrir «Editar mapa» (`TableEditor` → `addTable`, `updateTable`, `removeTable`). El consumidor no ve estas acciones (D39).
+
+**Ejemplo con mesa unida y descuento.** La mesa 2 tiene una orden abierta. Desde su `OrderPanel` se une la mesa 3 como esclava (`setSlaveTables('mesa-2', ['mesa-3'])`), que sigue sin orden propia pero pasa a mostrarse con el estado de la mesa 2 porque `getTableState` resuelve la principal con `getMasterTableId`; al clickear la mesa 3 se abre la orden de la mesa 2. El mozo agrega una medialuna con `AddItemsForm` (`sendOrder('mesa-2', ...)`) y cancela un pedido pendiente con «Cancelar» (`cancelOrderItem`): ese pedido queda en «Cancelados» con clase `order-item--cancelled` y deja de sumar en `getOrderTotal`. Cuando el cliente pide la cuenta, el `OrderPanel` carga un descuento de $500: `handleCharge` valida que sea entero y ≤ total, `chargeOrder` guarda `cobro { subtotal, descuento: 500, total: subtotal - 500, ... }` y libera las esclavas (`esclavaDe: null`), así que las mesas 2 y 3 vuelven a quedar libres en el mapa.
 
 **Para mirar:** fijate que el paso del consumidor y el del administrador se sincronizan **sin llamarse entre sí**: ambos leen y escriben el mismo store. Si abrís `/#/consumidor?mesa=2` y `/#/administrador` en dos pestañas, el evento `storage` hace que los cambios de una aparezcan en la otra (D10).
 
@@ -517,16 +579,20 @@ OrderSummary ve los estados actualizados
 | SPA | Single Page Application: una sola página HTML que React rellena según la ruta. |
 | Orden | La cuenta de una mesa; contiene pedidos y tiene número (`orden-N`). |
 | Pedido | Una línea dentro de la orden: producto, cantidad, precio unitario y estado (`orden-N-pM`). |
+| Pedido cancelado | Pedido que quedó en estado `cancelado` con `canceladoEn` como historial; no se atiende ni se cobra (`getOrderTotal` y `getOrderState` lo ignoran). |
 | Lógica pura | Funciones que solo reciben datos y devuelven datos nuevos, sin localStorage, React ni efectos (`src/orders.js`). |
 | Estado derivado | Valor que se calcula a partir de otros datos en vez de guardarse (estado de la orden, estado de la mesa, cola de pendientes, editabilidad, mesa ocupada). |
 | Selector puro | Función que recibe datos y devuelve una parte derivada sin modificar nada (`getTableState`, `getPendingQueue`, o el selector que se le pasa a `useStore`). |
 | Mostrador | El cliente administrador: mapa de mesas, cola de pedidos y panel de la orden. |
 | Mesa libre / ocupada | Libre: sin orden abierta (`MESA_LIBRE`). Ocupada: tiene una orden sin cerrar; su color sale de `getTableState`. |
+| Mesa principal / esclava | Principal: la mesa que inició la orden. Esclava: mesa unida con `esclavaDe` apuntando a la principal; toma su estado en el mapa y clickearla abre la orden de la principal (`getMasterTableId`, `getSlaveTables`). |
+| Mesas unidas | Configuración de esclavas de una principal, guardada como `esclavaDe` en cada mesa; se actualiza con la lista completa en `setSlaveTables` y se libera al cerrar la orden. |
+| Descuento | Monto entero en pesos entre 0 y el subtotal que el mostrador aplica al cobrar; `cobro` guarda `subtotal`, `descuento` y `total`. |
 | Cola de pedidos | Lista derivada de los pedidos `pendiente` de órdenes abiertas, ordenada por `agregadoEn` ascendente (`getPendingQueue`). |
 | Tiempo de espera | Diferencia entre la hora actual (`useNow`) y `pedido.agregadoEn`, formateada con `formatElapsed`; no se guarda. |
 | Snapshot | Copia de los datos del producto tomada al enviar el pedido para que cambios futuros del catálogo no alteren la cuenta. |
 | Query param | Parámetro después de `?` en la URL; acá `?mesa=N` representa el QR de la mesa. |
-| Modal | Ventana superpuesta que bloquea el resto de la pantalla hasta confirmar o cancelar (`PaymentSimulation`). |
+| Modal | Ventana superpuesta que bloquea el resto de la pantalla hasta confirmar o cancelar (`PaymentSimulation`, `OrderPanel`, `TableEditor`). |
 | Smoke test | Test rápido que verifica que una pantalla monta y muestra lo básico; acá con `renderToStaticMarkup`, sin navegador. |
 
 ## Ejercicios para practicar
@@ -545,3 +611,7 @@ OrderSummary ve los estados actualizados
 12. Despachalo desde el panel: la tarjeta debe salir de la cola y la mesa pasar a cian. Después, pedí la cuenta desde el consumidor y mirá la mesa en ámbar en el mapa.
 13. Agregá un test en `src/orders.test.js` que compruebe que `getPendingQueue` incluye pedidos pendientes de una orden con `cuentaSolicitada: true` y excluye los de una orden cerrada; y otro en `src/store.test.js` que verifique que `dispatchOrderItems` deja pasar directo de pendiente a despachado un producto con `requierePreparacion: false`.
 14. Escribí un test de lógica para `chargeOrder`: comprobá que rechaza una propina negativa o decimal y que, al cobrar, la mesa queda sin orden activa según `getActiveOrderForTable`.
+15. Agregá un test en `src/orders.test.js` que verifique que `getOrderTotal` y `getOrderState` ignoran los pedidos cancelados, y que una orden con todos los pedidos cancelados queda `despachada`.
+16. Abrí `/#/administrador`, creá una orden en la mesa 2, abrí su panel y uní la mesa 3 como esclava. Verificá en localStorage que `mesa-3` tiene `esclavaDe: 'mesa-2'`, que el mapa pinta la mesa 3 igual que la 2 y que clickear la 3 abre la orden de la mesa 2.
+17. En el mismo panel, agregá un pedido con «Agregar pedidos a la orden», cancelá otro con «Cancelar» y cobrá con un descuento de $500. Comprobá en el `cobro` guardado que `total = subtotal - 500` y que las mesas 2 y 3 quedan con `esclavaDe: null` y libres en el mapa.
+18. Abrí «Editar mapa», cambiá las sillas de la mesa 1 y agregá una mesa nueva; recargá la página y verificá que los cambios persisten en localStorage. Intentá eliminar una mesa con orden activa y confirmá que no se borra.
