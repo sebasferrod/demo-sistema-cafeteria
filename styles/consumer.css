@@ -1,0 +1,535 @@
+/* ==========================================================================
+   consumer.css — estilos de la maqueta del cliente consumidor.
+
+   Se importa desde ConsumerMockup.jsx (Vite lo incluye en el bundle).
+   Reutiliza las variables de diseño definidas en global.css (:root).
+   Secciones:
+     1. Estructura de la página y cabecera
+     2. Avisos (banners)
+     3. Selector de mesa
+     4. Layout menú + carrito
+     5. Cuenta de la mesa (OrderSummary)
+     6. Menú (Catalog)
+     7. Carrito (Cart)
+     8. Cantidades y botones extra
+     9. Modal de pago
+    10. Responsive
+   ========================================================================== */
+
+/* ---------- 1. Estructura y cabecera ---------- */
+.consumer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.consumer-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.consumer-header h1 {
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  line-height: 1.15;
+}
+
+.consumer-header__meta {
+  margin-top: 0.25rem;
+  font-size: 0.92rem;
+  color: var(--color-tinta-suave);
+}
+
+/* ---------- 2. Avisos ---------- */
+.banner {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radio-chico);
+  font-size: 0.93rem;
+}
+
+.banner--ok {
+  background: #e6f4ea;
+  border: 1px solid #bfe3cc;
+  color: #1e6b3a;
+}
+
+.banner--info {
+  background: var(--color-acento-suave);
+  border: 1px solid #ecd3c0;
+  color: var(--color-tinta);
+}
+
+/* ---------- 3. Selector de mesa ---------- */
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.table-button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 1rem;
+  font: inherit;
+  color: inherit;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.table-button:hover {
+  border-color: var(--color-acento);
+  transform: translateY(-2px);
+  box-shadow: var(--sombra-suave);
+}
+
+.table-button__number {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.table-button__label {
+  font-weight: 600;
+}
+
+.table-button__seats {
+  font-size: 0.8rem;
+  color: var(--color-tinta-suave);
+}
+
+/* ---------- 4. Layout menú + carrito ---------- */
+.consumer-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* ---------- 5. Cuenta de la mesa ---------- */
+.order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.order-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.order-card__title {
+  font-size: 1.15rem;
+}
+
+/* El color del badge sale del estado: estado-badge--pendiente, etc. */
+.estado-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+
+.estado-badge--pendiente {
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.estado-badge--en_preparacion {
+  background: #fbe7f7;
+  color: var(--color-mesa-preparacion);
+}
+
+.estado-badge--despachada {
+  background: #e0f4f7;
+  color: var(--color-mesa-despachada);
+}
+
+.estado-badge--cuenta_solicitada {
+  background: #fff3d6;
+  color: #8a5a00;
+}
+
+.estado-badge--cerrada {
+  background: #e9ecef;
+  color: #495057;
+}
+
+.order-group h3 {
+  font-size: 0.95rem;
+}
+
+.order-group__nota {
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-tinta-suave);
+}
+
+.order-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0;
+  border-bottom: 1px dashed var(--color-borde);
+}
+
+.order-item:last-child {
+  border-bottom: 0;
+}
+
+.order-item__info {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-item__name {
+  font-weight: 600;
+  font-size: 0.93rem;
+}
+
+.order-item__unit {
+  font-size: 0.8rem;
+  color: var(--color-tinta-suave);
+}
+
+.order-item__subtotal {
+  font-weight: 600;
+  font-size: 0.93rem;
+  min-width: 84px;
+  text-align: right;
+}
+
+.order-item__remove {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--color-acento);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.order-item__remove:hover {
+  text-decoration: underline;
+}
+
+.order-card__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-borde);
+  font-size: 1.05rem;
+}
+
+.order-card__actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* ---------- 6. Menú ---------- */
+.catalog h2 {
+  font-size: 1.15rem;
+}
+
+.catalog__tabs {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0 1rem;
+}
+
+.tab {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+  color: var(--color-tinta-suave);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  border-color: var(--color-acento);
+  color: var(--color-acento);
+}
+
+.tab--active,
+.tab--active:hover {
+  background: var(--color-tinta);
+  border-color: var(--color-tinta);
+  color: #fff;
+}
+
+.catalog__blocked {
+  margin-bottom: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--color-acento);
+}
+
+.catalog__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.product-card__emoji {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.product-card h3 {
+  font-size: 0.98rem;
+}
+
+.product-card p {
+  margin-top: 0.15rem;
+  font-size: 0.84rem;
+  color: var(--color-tinta-suave);
+}
+
+.product-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.product-card__price {
+  font-weight: 700;
+}
+
+/* ---------- 7. Carrito ---------- */
+.cart {
+  position: sticky;
+  top: 5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.cart h2 {
+  font-size: 1.05rem;
+}
+
+.cart__empty {
+  font-size: 0.9rem;
+  color: var(--color-tinta-suave);
+}
+
+.cart__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.cart__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cart__item-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+}
+
+.cart__item-price {
+  font-size: 0.8rem;
+  color: var(--color-tinta-suave);
+}
+
+.cart__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.cart__hint {
+  font-size: 0.78rem;
+  color: var(--color-tinta-suave);
+}
+
+/* ---------- 8. Cantidades y botones extra ---------- */
+.quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.quantity button {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.quantity button:hover:not(:disabled) {
+  border-color: var(--color-acento);
+  color: var(--color-acento);
+}
+
+.quantity button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.quantity span {
+  min-width: 1.2ch;
+  text-align: center;
+  font-weight: 600;
+}
+
+.quantity--sm button {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.85rem;
+}
+
+.button--primary {
+  background: var(--color-acento);
+  color: #fff;
+}
+
+.button--primary:hover:not(:disabled) {
+  background: #9a4423;
+}
+
+.button--sm {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.button--block {
+  width: 100%;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- 9. Modal de pago ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(43, 33, 24, 0.55);
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  background: var(--color-superficie);
+  border-radius: var(--radio);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.modal h2 {
+  font-size: 1.4rem;
+}
+
+.modal__text {
+  font-size: 0.9rem;
+  color: var(--color-tinta-suave);
+}
+
+.modal__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0;
+  font-size: 0.9rem;
+  border-top: 1px dashed var(--color-borde);
+  border-bottom: 1px dashed var(--color-borde);
+}
+
+.modal__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.modal__items-total {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.modal__actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* ---------- 10. Responsive ---------- */
+@media (max-width: 860px) {
+  .consumer-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cart {
+    position: static;
+  }
+}

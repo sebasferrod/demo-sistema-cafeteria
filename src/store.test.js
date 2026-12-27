@@ -132,3 +132,149 @@ describe('store', () => {
     expect(listener).toHaveBeenCalled()
   })
 })
+
+describe('acciones de órdenes', () => {
+  it('sendOrder crea la orden de la mesa con pedidos pendientes y avanza el número', async () => {
+    store = await loadStore()
+
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 2 }])
+
+    const state = store.getState()
+    expect(state.ordenes).toHaveLength(1)
+    expect(state.ordenes[0]).toMatchObject({
+      id: 'orden-1',
+      numero: 1,
+      mesaId: 'mesa-2',
+      cuentaSolicitada: false,
+      cerradaEn: null,
+    })
+    expect(state.ordenes[0].pedidos[0]).toMatchObject({
+      id: 'orden-1-p1',
+      productoId: 'cafe-chico',
+      cantidad: 2,
+      precioUnitario: 1800,
+      estado: 'pendiente',
+    })
+    expect(state.proximoNumeroOrden).toBe(2)
+    expect(JSON.parse(storage.getItem(store.STORAGE_KEY)).ordenes).toHaveLength(1)
+  })
+
+  it('sendOrder agrega pedidos a la orden abierta de la misma mesa', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 3 }])
+
+    const state = store.getState()
+    expect(state.ordenes).toHaveLength(1)
+    expect(state.ordenes[0].pedidos.map((pedido) => pedido.id)).toEqual([
+      'orden-1-p1',
+      'orden-1-p2',
+    ])
+    expect(state.proximoNumeroOrden).toBe(2)
+  })
+
+  it('sendOrder con carrito vacío no hace nada', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [])
+    expect(store.getState().ordenes).toHaveLength(0)
+    expect(storage.getItem(store.STORAGE_KEY)).toBeNull()
+  })
+
+  it('sendOrder no agrega pedidos si la cuenta ya fue solicitada', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.requestBill('orden-1')
+
+    store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 1 }])
+
+    expect(store.getState().ordenes[0].pedidos).toHaveLength(1)
+  })
+
+  it('updateOrderItemQuantity cambia la cantidad de un pedido pendiente', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.updateOrderItemQuantity('orden-1', 'orden-1-p1', 4)
+
+    expect(store.getState().ordenes[0].pedidos[0].cantidad).toBe(4)
+  })
+
+  it('updateOrderItemQuantity ignora pedidos que ya están en preparación', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    // Simulamos que el administrador ya mandó el pedido a preparar.
+    store.setState((prev) => ({
+      ...prev,
+      ordenes: prev.ordenes.map((orden) => ({
+        ...orden,
+        pedidos: orden.pedidos.map((pedido) => ({ ...pedido, estado: 'en_preparacion' })),
+      })),
+    }))
+
+    store.updateOrderItemQuantity('orden-1', 'orden-1-p1', 4)
+
+    expect(store.getState().ordenes[0].pedidos[0].cantidad).toBe(1)
+  })
+
+  it('removeOrderItem quita un pedido pendiente', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 2 }])
+
+    store.removeOrderItem('orden-1', 'orden-1-p1')
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos.map((pedido) => pedido.id)).toEqual(['orden-1-p2'])
+  })
+
+  it('removeOrderItem borra la orden si era el último pedido', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.removeOrderItem('orden-1', 'orden-1-p1')
+
+    expect(store.getState().ordenes).toHaveLength(0)
+  })
+
+  it('removeOrderItem no quita pedidos en preparación', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setState((prev) => ({
+      ...prev,
+      ordenes: prev.ordenes.map((orden) => ({
+        ...orden,
+        pedidos: orden.pedidos.map((pedido) => ({ ...pedido, estado: 'en_preparacion' })),
+      })),
+    }))
+
+    store.removeOrderItem('orden-1', 'orden-1-p1')
+
+    expect(store.getState().ordenes[0].pedidos).toHaveLength(1)
+  })
+
+  it('requestBill marca la cuenta como solicitada', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.requestBill('orden-1')
+
+    const orden = store.getState().ordenes[0]
+    expect(orden.cuentaSolicitada).toBe(true)
+    expect(typeof orden.cuentaSolicitadaEn).toBe('number')
+  })
+
+  it('payOrder cierra la orden y después se puede abrir una nueva en la misma mesa', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.payOrder('orden-1')
+
+    expect(typeof store.getState().ordenes[0].cerradaEn).toBe('number')
+
+    // La mesa quedó libre: un nuevo envío crea la orden número 2.
+    store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 1 }])
+    const state = store.getState()
+    expect(state.ordenes).toHaveLength(2)
+    expect(state.ordenes[1]).toMatchObject({ id: 'orden-2', numero: 2, cerradaEn: null })
+  })
+})

@@ -1,29 +1,60 @@
 /**
- * ConsumerMockup.jsx — página de la maqueta del cliente consumidor.
+ * ConsumerMockup.jsx — maqueta del cliente consumidor.
  *
- * Por ahora solo muestra las funciones que se van a implementar.
- * Cuando llegue el turno de esta maqueta, su contenido reemplaza al
- * <PlaceholderPage />.
+ * Es la página que en el local real abriría el cliente al escanear el QR de
+ * su mesa. Como la maqueta no tiene QR, la mesa se elige por la URL:
+ *   /#/consumidor?mesa=3
+ * (el `?mesa=3` es el equivalente al QR de la mesa 3).
+ *
+ * La página resuelve la mesa y delega el resto en dos componentes:
+ *   - <TablePicker />   si no hay mesa válida en la URL;
+ *   - <ConsumerApp />   con la mesa ya resuelta.
  */
-import PlaceholderPage from './PlaceholderPage.jsx'
-
-/** Funciones previstas para el cliente consumidor, según el anteproyecto. */
-const FEATURES = [
-  'Menú con categorías y productos cargados desde data/productos.json.',
-  'Selección de productos por mesa (cada mesa tiene su QR que abre esta página).',
-  'Cola de productos elegidos antes de enviar el pedido a cocina.',
-  'Edición del pedido mientras la preparación no haya comenzado.',
-  'Pedido de la cuenta y cierre de la orden.',
-  'Pago con Mercado Pago (esta parte se muestra simulada en la maqueta).',
-]
+import { Link, useSearchParams } from 'react-router-dom'
+import { getActiveOrderForTable } from '../orders.js'
+import { useStore } from '../store.js'
+import ConsumerApp from '../components/consumer/ConsumerApp.jsx'
+import TablePicker from '../components/consumer/TablePicker.jsx'
+import '../../styles/consumer.css'
 
 export default function ConsumerMockup() {
+  const state = useStore()
+  // useSearchParams lee y escribe los parámetros de la URL (?mesa=3).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const mesaParam = searchParams.get('mesa')
+
+  // Acepta tanto el número de mesa (?mesa=3) como el id (?mesa=mesa-3).
+  const mesa = state.mesas.find(
+    (item) => String(item.numero) === String(mesaParam) || item.id === mesaParam,
+  )
+
+  if (!mesa) {
+    // Sin mesa en la URL: se muestra el selector (como el QR de cada mesa).
+    const mesas = state.mesas.map((item) => ({
+      ...item,
+      ocupada: Boolean(getActiveOrderForTable(state.ordenes, item.id)),
+    }))
+
+    return (
+      <div className="consumer">
+        <TablePicker
+          mesas={mesas}
+          onSelect={(elegida) => setSearchParams({ mesa: String(elegida.numero) })}
+        />
+        <Link to="/" className="back-link">
+          ← Volver a la portada
+        </Link>
+      </div>
+    )
+  }
+
+  // `key={mesa.id}` hace que React monte un ConsumerApp nuevo al cambiar de
+  // mesa: así el carrito local arranca vacío y no se mezclan mesas.
   return (
-    <PlaceholderPage
-      icon="📱"
-      title="Cliente consumidor"
-      intro="El cliente escanea el QR de su mesa, arma su pedido desde el celular y lo envía. Acá vas a ver ese recorrido completo en una versión adaptada a un sitio estático."
-      features={FEATURES}
+    <ConsumerApp
+      key={mesa.id}
+      mesa={mesa}
+      onChangeTable={() => setSearchParams({})}
     />
   )
 }

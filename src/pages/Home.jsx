@@ -22,12 +22,16 @@ const MOCKUPS = [
     icon: '📱',
     title: 'Cliente consumidor',
     text: 'Lo que ve el cliente al escanear el QR de su mesa: menú, selección de productos, envío del pedido y solicitud de la cuenta.',
+    ready: true,
+    status: 'Disponible',
   },
   {
     to: '/administrador',
     icon: '🧑‍🍳',
     title: 'Cliente administrador',
     text: 'El mapa de mesas con sus estados, la cola de pedidos ordenada por antigüedad y el detalle de cada orden.',
+    ready: false,
+    status: 'Próximamente',
   },
 ]
 
@@ -63,7 +67,7 @@ export default function Home() {
             </span>
             <h2 className="card__title">{mockup.title}</h2>
             <p className="card__text">{mockup.text}</p>
-            <span className="tag">Próximamente</span>
+            <span className={mockup.ready ? 'tag tag--ready' : 'tag'}>{mockup.status}</span>
             <span className="card__cta">Abrir maqueta →</span>
           </Link>
         ))}

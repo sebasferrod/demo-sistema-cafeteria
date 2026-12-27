@@ -25,12 +25,19 @@ Documento vivo. Registra lo que es **propio de la maqueta** (no del producto rea
 | D12 | El botón "Reiniciar datos de la maqueta" borra la clave y vuelve al estado inicial. | Comodidad para el vendedor durante la demostración: deja el sitio como recién abierto. |
 | D13 | Los tests unitarios cubren la lógica de `store.js` con Vitest en Node, sin navegador. | La lógica de persistencia es la que más conviene tener verificada y no necesita DOM. Los tests de interfaz se agregarán cuando existan flujos. |
 | D14 | Mercado Pago, el modo offline, el multi-local y la sincronización con la nube quedan fuera de la maqueta. | Requieren servidor y credenciales; en la maqueta solo se pueden simular con pantallas, y eso se decide en cada entregable. |
+| D15 | Una orden (cuenta) activa por mesa, con pedidos internos; el número de orden es el de la cuenta y cada pedido tiene id `orden-N-pM`; enviar de nuevo suma pedidos a la misma orden. | Mantiene una sola cuenta por mesa mientras está abierta, sin mezclar mesas, y permite identificar y editar cada pedido por separado. |
+| D16 | Los estados se guardan por pedido (`pendiente → en_preparacion → despachado`) y el estado de la orden se deriva con prioridad `cerrada > cuenta_solicitada > pendiente > en_preparacion > despachada`; no se guarda un estado de orden. | Un estado de orden guardado aparte podría desincronizarse de sus pedidos; derivarlo asegura que siempre refleje la realidad de la cuenta. |
+| D17 | Un pedido es editable solo si está `pendiente` y la orden está abierta, sin cuenta pedida ni cerrada; los productos con `requierePreparacion: false` nunca pasan por `en_preparacion`, así que se editan hasta que se despachan; quitar el último pedido elimina la orden y libera la mesa. | Aplica la regla del anteproyecto para productos preparados en el momento, deja editables las bebidas envasadas y comidas almacenables, y mantiene limpio el estado de la mesa. |
+| D18 | La mesa se elige por query param `?mesa=N` (equivale al QR de la mesa); sin parámetro se muestra el selector de mesa de la maqueta. | Reproduce la experiencia real de escanear el QR de una mesa y permite recorrer cualquier mesa desde el selector para la demo. |
+| D19 | El pago con Mercado Pago es un modal simulado que al confirmar cierra la orden (`cerradaEn`) y libera la mesa; no exige pedir la cuenta antes. | En el proyecto real el pago lo maneja la pasarela; en la maqueta se simula el circuito completo desde el celular sin necesitar servidor ni credenciales. |
+| D20 | Al enviar un pedido se copian nombre, precio unitario y `requierePreparacion` del catálogo (snapshot), para que un cambio futuro del catálogo no altere cuentas ya abiertas. | Conserva las condiciones pactadas al momento de pedir y evita que una edición del catálogo modifique cuentas en curso. |
+| D21 | Los tests de interfaz son smoke tests con `renderToStaticMarkup` (sin navegador), no end-to-end. | Verifican que las pantallas se armen con los datos y textos esperados sin sumar un navegador de pruebas a una maqueta estática. |
 
 ## Simulaciones previstas
 
 Se completará a medida que se implementen los flujos:
 
-- **Pago con Mercado Pago**: pantalla simulada de pago, sin integración real.
+- **Pago con Mercado Pago**: ya implementado como modal simulado (`PaymentSimulation`): al confirmar se cierra la orden (`cerradaEn`) y la mesa queda libre. No hay integración real con la pasarela.
 - **Multi-local**: en principio un solo local de demo; se verá si conviene un selector de locales simulado.
 - **Sincronización offline**: no aplica; el localStorage ya es la única fuente.
 

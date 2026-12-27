@@ -12,7 +12,7 @@ No tiene servidor ni base de datos: los datos del visitante se guardan en el **l
 | Entregable | Estado |
 | --- | --- |
 | Base compartida: portada, menú superior, estilos, store, catálogo, docs y guía | ✅ Listo |
-| Maqueta del cliente consumidor | ⏳ Pendiente |
+| Maqueta del cliente consumidor: menú, carrito, pedido, edición, cuenta y pago simulado | ✅ Listo |
 | Maqueta del cliente administrador | ⏳ Pendiente |
 
 ## Cómo correrla
@@ -34,7 +34,8 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 | Ruta | Página |
 | --- | --- |
 | `/#/` | Portada con los enlaces a las dos maquetas |
-| `/#/consumidor` | Maqueta del cliente consumidor (pendiente) |
+| `/#/consumidor` | Selector de mesa; después abre la maqueta del cliente |
+| `/#/consumidor?mesa=3` | Maqueta del cliente para la mesa 3 (equivale al QR de la mesa) |
 | `/#/administrador` | Maqueta del cliente administrador (pendiente) |
 
 ## Estructura del proyecto
@@ -48,20 +49,34 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  ├─ productos.json            Catálogo hardcodeado de productos
 │  └─ salon.json                Mesas y mozos del local
 ├─ styles/
-│  └─ global.css                Variables de diseño, layout, menú, portada, placeholder
+│  ├─ global.css                Variables de diseño, layout, menú, portada, placeholder
+│  └─ consumer.css              Estilos de la maqueta del cliente consumidor
 ├─ src/
 │  ├─ main.jsx                  Punto de entrada: monta React con HashRouter
 │  ├─ App.jsx                   Tabla de rutas
-│  ├─ store.js                  Capa de estado: lectura/escritura en localStorage + hook
-│  ├─ store.test.js             Tests de la capa de estado
+│  ├─ orders.js                 Reglas de negocio de órdenes (lógica pura)
+│  ├─ orders.test.js            Tests del modelo de órdenes
+│  ├─ store.js                  Capa de estado: localStorage, acciones de órdenes y hook
+│  ├─ store.test.js             Tests del store y de sus acciones
+│  ├─ lib/
+│  │  ├─ format.js              Formato de precios en pesos argentinos
+│  │  └─ format.test.js         Tests de las utilidades de formato
 │  ├─ components/
 │  │  ├─ Layout.jsx             Menú superior + contenido + pie
-│  │  └─ TopMenu.jsx            Marca y enlaces a las dos maquetas
+│  │  ├─ TopMenu.jsx            Marca y enlaces a las dos maquetas
+│  │  └─ consumer/
+│  │     ├─ ConsumerApp.jsx     Orquesta la mesa: cuenta, menú, carrito y pago
+│  │     ├─ TablePicker.jsx     Selector de mesa (simula el QR de cada mesa)
+│  │     ├─ Catalog.jsx         Menú por categorías
+│  │     ├─ Cart.jsx            Carrito y botón "Enviar pedido"
+│  │     ├─ OrderSummary.jsx    Cuenta de la mesa: estados, edición y acciones
+│  │     └─ PaymentSimulation.jsx  Modal de pago simulado (Mercado Pago)
 │  └─ pages/
 │     ├─ Home.jsx               Portada
-│     ├─ ConsumerMockup.jsx     Cliente consumidor (placeholder con funciones previstas)
+│     ├─ ConsumerMockup.jsx     Cliente consumidor: mesa por URL ("?mesa=N")
+│     ├─ ConsumerMockup.test.jsx  Smoke tests de render de la página
 │     ├─ AdminMockup.jsx        Cliente administrador (placeholder con funciones previstas)
-│     ├─ PlaceholderPage.jsx    Plantilla compartida por los dos placeholders
+│     ├─ PlaceholderPage.jsx    Plantilla compartida por los placeholders
 │     └─ NotFound.jsx           Página 404
 ├─ docs/
 │  ├─ features-proyecto-real.md Features que se implementan en el proyecto real

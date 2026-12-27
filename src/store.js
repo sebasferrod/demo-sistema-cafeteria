@@ -22,6 +22,11 @@
  */
 import { useSyncExternalStore } from 'react'
 import salon from '../data/salon.json'
+import {
+  buildPedidos,
+  getActiveOrderForTable,
+  isPedidoEditable,
+} from './orders.js'
 
 /**
  * Clave con la que se guarda el estado en localStorage.
@@ -174,6 +179,208 @@ export function resetState() {
   notify()
 }
 
+/* ==========================================================================
+   Acciones de órdenes
+   Son las únicas funciones que modifican las órdenes del estado. Las reglas
+   (cómo se arma un pedido, cuándo es editable, cómo se deriva el estado) viven
+   en src/orders.js; acá solo se aplican sobre el estado y se persiste.
+   ========================================================================== */
+
+/**
+ * Envía al local los productos del carrito de una mesa.
+ *
+ * `cartItems` es `[{ productoId, cantidad }]`.
+ *   - Si la mesa no tiene orden abierta, crea una nueva (con su número).
+ *   - Si ya tiene una orden abierta, agrega los pedidos a esa misma orden.
+ *   - Si la cuenta ya fue solicitada, no deja agregar más pedidos.
+ *
+ * Devuelve `true` si aplicó el envío y `false` si lo ignoró.
+ */
+export function sendOrder(mesaId, cartItems) {
+  if (!Array.isArray(cartItems) || cartItems.length === 0) return false
+
+  const ahora = Date.now()
+  let aplicado = false
+
+  setState((prev) => {
+    const mesaExiste = prev.mesas.some((mesa) => mesa.id === mesaId)
+    if (!mesaExiste) return prev
+
+    const ordenActiva = getActiveOrderForTable(prev.ordenes, mesaId)
+    if (ordenActiva && ordenActiva.cuentaSolicitada) return prev
+
+    if (ordenActiva) {
+      // La mesa ya tiene cuenta abierta: los productos enviados se suman
+      // como pedidos nuevos (pendientes) dentro de esa misma orden.
+      const { pedidos, secuenciaPedidos } = buildPedidos({
+        ordenId: ordenActiva.id,
+        cartItems,
+        ahora,
+        secuenciaInicial: ordenActiva.secuenciaPedidos,
+      })
+
+      aplicado = true
+      return {
+        ...prev,
+        ordenes: prev.ordenes.map((orden) =>
+          orden.id === ordenActiva.id
+            ? {
+                ...orden,
+                pedidos: [...orden.pedidos, ...pedidos],
+                secuenciaPedidos,
+              }
+            : orden,
+        ),
+      }
+    }
+
+    // Primera ronda de la mesa: se crea la orden (la cuenta).
+    const numero = prev.proximoNumeroOrden
+    const ordenId = `orden-${numero}`
+    const { pedidos, secuenciaPedidos } = buildPedidos({
+      ordenId,
+      cartItems,
+      ahora,
+    })
+
+    aplicado = true
+    return {
+      ...prev,
+      ordenes: [
+        ...prev.ordenes,
+        {
+          id: ordenId,
+          numero,
+          mesaId,
+          pedidos,
+          creadaEn: ahora,
+          cuentaSolicitada: false,
+          cuentaSolicitadaEn: null,
+          cerradaEn: null,
+          secuenciaPedidos,
+        },
+      ],
+      proximoNumeroOrden: numero + 1,
+    }
+  })
+
+  return aplicado
+}
+
+/**
+ * Cambia la cantidad de un pedido. Solo se permite si la orden está abierta,
+ * sin cuenta pedida, y el pedido todavía está pendiente (no empezó a prepararse).
+ */
+export function updateOrderItemQuantity(orderId, itemId, cantidad) {
+  if (!Number.isInteger(cantidad) || cantidad < 1) return
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden) return prev
+
+    const pedido = orden.pedidos.find((item) => item.id === itemId)
+    if (!pedido || !isPedidoEditable(orden, pedido)) return prev
+    if (pedido.cantidad === cantidad) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : {
+              ...item,
+              pedidos: item.pedidos.map((p) =>
+                p.id !== itemId ? p : { ...p, cantidad },
+              ),
+            },
+      ),
+    }
+  })
+}
+
+/**
+ * Quita un pedido de la orden (por ejemplo, el cliente se arrepintió antes
+ * de que empiece la preparación). Si era el último pedido de la orden, la
+ * orden se elimina y la mesa vuelve a quedar libre.
+ */
+export function removeOrderItem(orderId, itemId) {
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden) return prev
+
+    const pedido = orden.pedidos.find((item) => item.id === itemId)
+    if (!pedido || !isPedidoEditable(orden, pedido)) return prev
+
+    const pedidosRestantes = orden.pedidos.filter((item) => item.id !== itemId)
+
+    // Si no queda nada en la orden, se descarta la orden completa.
+    if (pedidosRestantes.length === 0) {
+      return {
+        ...prev,
+        ordenes: prev.ordenes.filter((item) => item.id !== orderId),
+      }
+    }
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId ? item : { ...item, pedidos: pedidosRestantes },
+      ),
+    }
+  })
+}
+
+/**
+ * El cliente pide la cuenta. A partir de acá la orden queda bloqueada para
+ * edición y el local la ve como "lista para cobro".
+ */
+export function requestBill(orderId) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn || orden.cuentaSolicitada) return prev
+    if (orden.pedidos.length === 0) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : { ...item, cuentaSolicitada: true, cuentaSolicitadaEn: ahora },
+      ),
+    }
+  })
+}
+
+/**
+ * Cierra la orden después de pagar (en la maqueta el pago es simulado).
+ * La mesa queda libre: las órdenes cerradas se guardan como historial y ya
+ * no cuentan como orden activa.
+ */
+export function payOrder(orderId) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : {
+              ...item,
+              cuentaSolicitada: true,
+              cuentaSolicitadaEn: item.cuentaSolicitadaEn ?? ahora,
+              cerradaEn: ahora,
+            },
+      ),
+    }
+  })
+}
+
 /**
  * Hook de React para leer el store desde un componente.
  *
@@ -187,7 +394,10 @@ export function resetState() {
  * React entra en un bucle de re-renderizados.
  */
 export function useStore(selector = (snapshot) => snapshot) {
-  return useSyncExternalStore(subscribe, () => selector(getState()))
+  const getSnapshot = () => selector(getState())
+  // El tercer argumento es el "snapshot" para renderizado en servidor; acá es
+  // el mismo estado (la maqueta es 100% cliente, pero los tests lo usan).
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 // Sincronización entre pestañas: si otra pestaña guarda un estado nuevo,

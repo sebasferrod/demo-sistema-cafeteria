@@ -263,6 +263,12 @@ code {
   color: var(--color-acento);
 }
 
+/* Variante del tag para maquetas ya disponibles */
+.tag--ready {
+  background: #e6f4ea;
+  color: #1e6b3a;
+}
+
 /* Panel de estado de la maqueta */
 .panel {
   margin-top: 2.5rem;

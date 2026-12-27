@@ -1,0 +1,194 @@
+/**
+ * Tests del modelo de órdenes (src/orders.js).
+ *
+ * Son funciones puras: reciben datos y devuelven datos, sin localStorage
+ * ni React. Por eso se testean fácil y rápido.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  PEDIDO_DESPACHADO,
+  PEDIDO_EN_PREPARACION,
+  PEDIDO_PENDIENTE,
+  buildPedidos,
+  getActiveOrderForTable,
+  getOrderState,
+  getOrderTotal,
+  getProducto,
+  isOrderEditable,
+  isPedidoEditable,
+} from './orders.js'
+
+/** Orden de ejemplo con los pedidos que se le pasen. */
+function makeOrder({ pedidos = [], ...rest }) {
+  return {
+    id: 'orden-1',
+    numero: 1,
+    mesaId: 'mesa-1',
+    pedidos,
+    creadaEn: 1000,
+    cuentaSolicitada: false,
+    cuentaSolicitadaEn: null,
+    cerradaEn: null,
+    secuenciaPedidos: pedidos.length,
+    ...rest,
+  }
+}
+
+describe('catálogo', () => {
+  it('encuentra un producto por id y devuelve undefined si no existe', () => {
+    expect(getProducto('cafe-chico')).toMatchObject({ nombre: 'Café chico', precio: 1800 })
+    expect(getProducto('no-existe')).toBeUndefined()
+  })
+})
+
+describe('buildPedidos', () => {
+  it('arma pedidos pendientes con nombre y precio copiados del catálogo', () => {
+    const { pedidos, secuenciaPedidos } = buildPedidos({
+      ordenId: 'orden-1',
+      cartItems: [
+        { productoId: 'cafe-chico', cantidad: 2 },
+        { productoId: 'medialuna-manteca', cantidad: 1 },
+      ],
+      ahora: 5000,
+    })
+
+    expect(pedidos).toHaveLength(2)
+    expect(pedidos[0]).toMatchObject({
+      id: 'orden-1-p1',
+      productoId: 'cafe-chico',
+      nombre: 'Café chico',
+      precioUnitario: 1800,
+      cantidad: 2,
+      requierePreparacion: true,
+      estado: PEDIDO_PENDIENTE,
+      agregadoEn: 5000,
+    })
+    expect(pedidos[1]).toMatchObject({
+      id: 'orden-1-p2',
+      productoId: 'medialuna-manteca',
+      requierePreparacion: false,
+    })
+    expect(secuenciaPedidos).toBe(2)
+  })
+
+  it('continúa la secuencia de ids cuando la orden ya tiene pedidos', () => {
+    const { pedidos, secuenciaPedidos } = buildPedidos({
+      ordenId: 'orden-1',
+      cartItems: [{ productoId: 'cafe-chico', cantidad: 1 }],
+      ahora: 6000,
+      secuenciaInicial: 4,
+    })
+
+    expect(pedidos[0].id).toBe('orden-1-p5')
+    expect(secuenciaPedidos).toBe(5)
+  })
+
+  it('rechaza un producto que no está en el catálogo', () => {
+    expect(() =>
+      buildPedidos({ ordenId: 'orden-1', cartItems: [{ productoId: 'inventado', cantidad: 1 }], ahora: 1 }),
+    ).toThrow(/inventado/)
+  })
+})
+
+describe('getOrderTotal', () => {
+  it('suma precio unitario por cantidad', () => {
+    const orden = makeOrder({
+      pedidos: [
+        { precioUnitario: 1800, cantidad: 2 },
+        { precioUnitario: 900, cantidad: 3 },
+      ],
+    })
+    expect(getOrderTotal(orden)).toBe(1800 * 2 + 900 * 3)
+  })
+
+  it('una orden sin pedidos totaliza cero', () => {
+    expect(getOrderTotal(makeOrder({ pedidos: [] }))).toBe(0)
+  })
+})
+
+describe('getOrderState', () => {
+  it('está pendiente si algún pedido sigue pendiente', () => {
+    const orden = makeOrder({
+      pedidos: [
+        { estado: PEDIDO_EN_PREPARACION },
+        { estado: PEDIDO_PENDIENTE },
+      ],
+    })
+    expect(getOrderState(orden)).toBe('pendiente')
+  })
+
+  it('está en preparación si no hay pendientes y alguno se prepara', () => {
+    const orden = makeOrder({
+      pedidos: [
+        { estado: PEDIDO_DESPACHADO },
+        { estado: PEDIDO_EN_PREPARACION },
+      ],
+    })
+    expect(getOrderState(orden)).toBe('en_preparacion')
+  })
+
+  it('está despachada si todos los pedidos se despacharon', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_DESPACHADO }, { estado: PEDIDO_DESPACHADO }],
+    })
+    expect(getOrderState(orden)).toBe('despachada')
+  })
+
+  it('cuenta solicitada manda sobre el estado de los pedidos', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE }],
+      cuentaSolicitada: true,
+    })
+    expect(getOrderState(orden)).toBe('cuenta_solicitada')
+  })
+
+  it('cerrada manda sobre todo lo demás', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE }],
+      cuentaSolicitada: true,
+      cerradaEn: 9000,
+    })
+    expect(getOrderState(orden)).toBe('cerrada')
+  })
+})
+
+describe('editabilidad', () => {
+  const pedidoPendiente = { id: 'orden-1-p1', estado: PEDIDO_PENDIENTE }
+  const pedidoEnPreparacion = { id: 'orden-1-p2', estado: PEDIDO_EN_PREPARACION }
+
+  it('un pedido pendiente de una orden abierta es editable', () => {
+    const orden = makeOrder({ pedidos: [pedidoPendiente] })
+    expect(isPedidoEditable(orden, pedidoPendiente)).toBe(true)
+  })
+
+  it('un pedido en preparación ya no es editable', () => {
+    const orden = makeOrder({ pedidos: [pedidoEnPreparacion] })
+    expect(isPedidoEditable(orden, pedidoEnPreparacion)).toBe(false)
+  })
+
+  it('con la cuenta pedida o la orden cerrada no se edita nada', () => {
+    const conCuenta = makeOrder({ pedidos: [pedidoPendiente], cuentaSolicitada: true })
+    const cerrada = makeOrder({ pedidos: [pedidoPendiente], cerradaEn: 9000 })
+
+    expect(isOrderEditable(conCuenta)).toBe(false)
+    expect(isOrderEditable(cerrada)).toBe(false)
+    expect(isPedidoEditable(conCuenta, pedidoPendiente)).toBe(false)
+    expect(isPedidoEditable(cerrada, pedidoPendiente)).toBe(false)
+  })
+})
+
+describe('getActiveOrderForTable', () => {
+  it('devuelve la orden abierta de la mesa e ignora las cerradas y las de otras mesas', () => {
+    const cerrada = makeOrder({ id: 'orden-1', numero: 1, mesaId: 'mesa-1', cerradaEn: 100 })
+    const abierta = makeOrder({ id: 'orden-2', numero: 2, mesaId: 'mesa-1' })
+    const otraMesa = makeOrder({ id: 'orden-3', numero: 3, mesaId: 'mesa-2' })
+
+    expect(getActiveOrderForTable([cerrada, abierta, otraMesa], 'mesa-1')).toBe(abierta)
+  })
+
+  it('devuelve null si la mesa no tiene orden abierta', () => {
+    const cerrada = makeOrder({ cerradaEn: 100 })
+    expect(getActiveOrderForTable([cerrada], 'mesa-1')).toBeNull()
+    expect(getActiveOrderForTable([], 'mesa-1')).toBeNull()
+  })
+})

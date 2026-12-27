@@ -15,12 +15,14 @@ El cliente final accede desde el **QR de su mesa**. Cada mesa tiene una URL prop
 
 | Feature | Qué hace | En la maqueta |
 | --- | --- | --- |
-| Menú por mesa | Ve las categorías y productos del catálogo del local. | Sí (pendiente de implementar) |
-| Cola de pedido | Va eligiendo productos; se encolan antes de enviar. | Sí (pendiente) |
-| Enviar pedido | Manda la orden completa a la máquina del negocio. | Sí (pendiente) |
-| Edición del pedido | Puede editar la orden hasta que comience la preparación. | Sí (pendiente) |
-| Pedir la cuenta | Solicita el cierre; el mozo cobra todo lo consumido. | Sí (pendiente) |
-| Pago con Mercado Pago | Paga automáticamente desde el celular; al pagar se cierra la orden. | Simulado (pendiente) |
+| Menú por mesa | Ve las categorías y productos del catálogo del local. | Sí |
+| Cola de pedido | Va eligiendo productos; se encolan antes de enviar. | Sí |
+| Enviar pedido | Manda la orden completa a la máquina del negocio. | Sí |
+| Edición del pedido | Puede editar la orden hasta que comience la preparación. | Sí |
+| Pedir la cuenta | Solicita el cierre; el mozo cobra todo lo consumido. | Sí |
+| Pago con Mercado Pago | Paga automáticamente desde el celular; al pagar se cierra la orden. | Simulado |
+
+> En la maqueta, los estados "en preparación" y "despachado" de un pedido los va a producir el cliente administrador; mientras tanto un pedido enviado queda en "pendiente" hasta que se paga la cuenta.
 
 ## 2. Cliente administrador
 
