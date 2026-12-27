@@ -1,0 +1,146 @@
+/* ==========================================================================
+   orders.css — estilos compartidos de la cuenta/orden.
+
+   Los usan el cliente consumidor (OrderSummary) y el cliente administrador
+   (OrderPanel): tarjeta de orden, grupos por estado, items y badges de estado.
+   Depende de las variables de diseño de global.css (:root).
+   ========================================================================== */
+.order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.order-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.order-card__title {
+  font-size: 1.15rem;
+}
+
+/* El color del badge sale del estado: estado-badge--pendiente, etc. */
+.estado-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+
+.estado-badge--pendiente {
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.estado-badge--en_preparacion {
+  background: #fbe7f7;
+  color: var(--color-mesa-preparacion);
+}
+
+.estado-badge--despachada {
+  background: #e0f4f7;
+  color: var(--color-mesa-despachada);
+}
+
+.estado-badge--cuenta_solicitada {
+  background: #fff3d6;
+  color: #8a5a00;
+}
+
+.estado-badge--cerrada {
+  background: #e9ecef;
+  color: #495057;
+}
+
+.order-group h3 {
+  font-size: 0.95rem;
+}
+
+.order-group__nota {
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-tinta-suave);
+}
+
+.order-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0;
+  border-bottom: 1px dashed var(--color-borde);
+}
+
+.order-item:last-child {
+  border-bottom: 0;
+}
+
+.order-item__info {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-item__name {
+  font-weight: 600;
+  font-size: 0.93rem;
+}
+
+.order-item__unit {
+  font-size: 0.8rem;
+  color: var(--color-tinta-suave);
+}
+
+.order-item__subtotal {
+  font-weight: 600;
+  font-size: 0.93rem;
+  min-width: 84px;
+  text-align: right;
+}
+
+.order-item__remove {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--color-acento);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.order-item__remove:hover {
+  text-decoration: underline;
+}
+
+.order-card__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-borde);
+  font-size: 1.05rem;
+}
+
+.order-card__actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}

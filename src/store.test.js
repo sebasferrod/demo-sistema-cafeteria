@@ -278,3 +278,123 @@ describe('acciones de órdenes', () => {
     expect(state.ordenes[1]).toMatchObject({ id: 'orden-2', numero: 2, cerradaEn: null })
   })
 })
+
+describe('acciones de mostrador', () => {
+  /** Crea una orden de prueba con dos pedidos. */
+  async function setupOrder() {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 1 },
+      { productoId: 'medialuna-manteca', cantidad: 2 },
+    ])
+  }
+
+  it('prepareOrderItems pasa a en preparación solo los pedidos indicados', async () => {
+    await setupOrder()
+
+    store.prepareOrderItems('orden-1', ['orden-1-p1'])
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos[0]).toMatchObject({ estado: 'en_preparacion' })
+    expect(typeof pedidos[0].preparacionIniciadaEn).toBe('number')
+    expect(pedidos[1].estado).toBe('pendiente')
+  })
+
+  it('prepareOrderItems sin ids pasa todos los pendientes a en preparación', async () => {
+    await setupOrder()
+
+    store.prepareOrderItems('orden-1')
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos.map((pedido) => pedido.estado)).toEqual(['en_preparacion', 'en_preparacion'])
+  })
+
+  it('prepareOrderItems con un array vacío no cambia nada', async () => {
+    await setupOrder()
+
+    store.prepareOrderItems('orden-1', [])
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos.map((pedido) => pedido.estado)).toEqual(['pendiente', 'pendiente'])
+  })
+
+  it('dispatchOrderItems con un array vacío no cambia nada', async () => {
+    await setupOrder()
+
+    store.dispatchOrderItems('orden-1', [])
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos.map((pedido) => pedido.estado)).toEqual(['pendiente', 'pendiente'])
+  })
+
+  it('dispatchOrderItems marca despachado un pedido en preparación', async () => {
+    await setupOrder()
+    store.prepareOrderItems('orden-1', ['orden-1-p1'])
+
+    store.dispatchOrderItems('orden-1', ['orden-1-p1'])
+
+    expect(store.getState().ordenes[0].pedidos[0]).toMatchObject({ estado: 'despachado' })
+    expect(typeof store.getState().ordenes[0].pedidos[0].despachadoEn).toBe('number')
+  })
+
+  it('dispatchOrderItems permite despachar directo un pedido pendiente (producto sin preparación)', async () => {
+    await setupOrder()
+
+    store.dispatchOrderItems('orden-1', ['orden-1-p2'])
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos[1].estado).toBe('despachado')
+    expect(pedidos[0].estado).toBe('pendiente')
+  })
+
+  it('dispatchOrderItems sin ids despacha todos los pedidos no despachados', async () => {
+    await setupOrder()
+    store.prepareOrderItems('orden-1', ['orden-1-p1'])
+
+    store.dispatchOrderItems('orden-1')
+
+    const pedidos = store.getState().ordenes[0].pedidos
+    expect(pedidos.map((pedido) => pedido.estado)).toEqual(['despachado', 'despachado'])
+  })
+
+  it('chargeOrder cierra la orden y guarda mozo, propina y total', async () => {
+    await setupOrder()
+    store.prepareOrderItems('orden-1')
+    store.dispatchOrderItems('orden-1')
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 500 })
+
+    const orden = store.getState().ordenes[0]
+    expect(typeof orden.cerradaEn).toBe('number')
+    expect(orden.cuentaSolicitada).toBe(true)
+    expect(orden.cobro).toMatchObject({
+      mozoId: 'mozo-1',
+      mozoNombre: 'Lucía',
+      propina: 500,
+      total: 1800 + 2 * 900,
+    })
+    expect(typeof orden.cobro.cobradaEn).toBe('number')
+  })
+
+  it('chargeOrder ignora un mozo inexistente o una propina inválida', async () => {
+    await setupOrder()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-x', propina: 0 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: -5 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 1.5 })
+    expect(store.getState().ordenes[0].cerradaEn).toBeNull()
+  })
+
+  it('chargeOrder no vuelve a cobrar una orden ya cerrada', async () => {
+    await setupOrder()
+    store.chargeOrder('orden-1', { mozoId: 'mozo-1', propina: 500 })
+
+    store.chargeOrder('orden-1', { mozoId: 'mozo-2', propina: 900 })
+
+    expect(store.getState().ordenes[0].cobro).toMatchObject({ mozoId: 'mozo-1', propina: 500 })
+  })
+})

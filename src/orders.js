@@ -35,6 +35,21 @@ export const ORDEN_DESPACHADA = 'despachada'
 export const ORDEN_CUENTA_SOLICITADA = 'cuenta_solicitada'
 export const ORDEN_CERRADA = 'cerrada'
 
+/**
+ * Estados posibles de una mesa en el mapa del administrador.
+ * Se derivan de la orden abierta de la mesa (nunca se guardan).
+ *   - libre              → verde
+ *   - pendiente          → rojo (pedido sin atender)
+ *   - en_preparacion     → magenta
+ *   - despachada         → cian
+ *   - cuenta_solicitada  → ámbar (el anteproyecto lo llama "lista para cobro")
+ */
+export const MESA_LIBRE = 'libre'
+export const MESA_PENDIENTE = 'pendiente'
+export const MESA_EN_PREPARACION = 'en_preparacion'
+export const MESA_DESPACHADA = 'despachada'
+export const MESA_CUENTA_SOLICITADA = 'cuenta_solicitada'
+
 /** Categorías del catálogo, en el orden en que se quieren mostrar. */
 export function getCategorias() {
   return productosData.categorias
@@ -99,6 +114,21 @@ export function getOrderTotal(orden) {
 }
 
 /**
+ * Total acumulado de los pedidos YA despachados (entregados en la mesa).
+ * Es el monto que muestra el panel del administrador como "total acumulado";
+ * los pedidos pendientes y en preparación se muestran solo con su monto
+ * individual (regla del anteproyecto).
+ */
+export function getDispatchedTotal(orden) {
+  return orden.pedidos
+    .filter((pedido) => pedido.estado === PEDIDO_DESPACHADO)
+    .reduce(
+      (total, pedido) => total + pedido.precioUnitario * pedido.cantidad,
+      0,
+    )
+}
+
+/**
  * Estado de la orden derivado de sus pedidos y sus banderas.
  * El orden de las comprobaciones es la prioridad (ver comentario del archivo).
  */
@@ -144,5 +174,51 @@ export function isPedidoEditable(orden, pedido) {
 export function getActiveOrderForTable(ordenes, mesaId) {
   return (
     ordenes.find((orden) => orden.mesaId === mesaId && !orden.cerradaEn) ?? null
+  )
+}
+
+/**
+ * Estado de una mesa para pintarla en el mapa del administrador.
+ * Si la mesa no tiene orden abierta está libre; si tiene, se traduce el
+ * estado derivado de su orden al estado de mesa correspondiente.
+ */
+export function getTableState(ordenes, mesaId) {
+  const orden = getActiveOrderForTable(ordenes, mesaId)
+  if (!orden) return MESA_LIBRE
+
+  const estadoOrden = getOrderState(orden)
+  if (estadoOrden === ORDEN_CUENTA_SOLICITADA) return MESA_CUENTA_SOLICITADA
+  if (estadoOrden === ORDEN_PENDIENTE) return MESA_PENDIENTE
+  if (estadoOrden === ORDEN_EN_PREPARACION) return MESA_EN_PREPARACION
+  if (estadoOrden === ORDEN_DESPACHADA) return MESA_DESPACHADA
+
+  // Una orden cerrada no es "activa", así que en la práctica no llega acá.
+  return MESA_LIBRE
+}
+
+/**
+ * Cola de pedidos pendientes para el costado del mapa.
+ *
+ * Recorre las órdenes abiertas (las cerradas ya no existen para la cocina),
+ * junta sus pedidos en estado pendiente y los ordena por antigüedad: el que
+ * espera hace más tiempo va arriba. Devuelve `[{ orden, pedido }]` para que
+ * la tarjeta pueda mostrar mesa, número de orden, hora y tiempo de espera.
+ */
+export function getPendingQueue(ordenes) {
+  const pendientes = []
+
+  ordenes.forEach((orden) => {
+    if (orden.cerradaEn) return
+    orden.pedidos.forEach((pedido) => {
+      if (pedido.estado === PEDIDO_PENDIENTE) {
+        pendientes.push({ orden, pedido })
+      }
+    })
+  })
+
+  return pendientes.sort(
+    (a, b) =>
+      a.pedido.agregadoEn - b.pedido.agregadoEn ||
+      a.pedido.id.localeCompare(b.pedido.id),
   )
 }

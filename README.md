@@ -13,7 +13,8 @@ No tiene servidor ni base de datos: los datos del visitante se guardan en el **l
 | --- | --- |
 | Base compartida: portada, menú superior, estilos, store, catálogo, docs y guía | ✅ Listo |
 | Maqueta del cliente consumidor: menú, carrito, pedido, edición, cuenta y pago simulado | ✅ Listo |
-| Maqueta del cliente administrador | ⏳ Pendiente |
+| Maqueta del cliente administrador (núcleo: mapa, cola, panel y cobro) | ✅ Listo |
+| Extras del administrador: mesas esclavas, edición del mapa, agregar pedidos, cancelaciones y descuentos | ⏳ Pendiente |
 
 ## Cómo correrla
 
@@ -36,7 +37,7 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 | `/#/` | Portada con los enlaces a las dos maquetas |
 | `/#/consumidor` | Selector de mesa; después abre la maqueta del cliente |
 | `/#/consumidor?mesa=3` | Maqueta del cliente para la mesa 3 (equivale al QR de la mesa) |
-| `/#/administrador` | Maqueta del cliente administrador (pendiente) |
+| `/#/administrador` | Maqueta del cliente administrador: mapa de mesas, cola de pedidos y panel de la orden |
 
 ## Estructura del proyecto
 
@@ -49,8 +50,10 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  ├─ productos.json            Catálogo hardcodeado de productos
 │  └─ salon.json                Mesas y mozos del local
 ├─ styles/
-│  ├─ global.css                Variables de diseño, layout, menú, portada, placeholder
-│  └─ consumer.css              Estilos de la maqueta del cliente consumidor
+│  ├─ global.css                Variables de diseño, layout, menú, portada, botones
+│  ├─ orders.css                Estilos de orden y badges (consumidor y administrador)
+│  ├─ consumer.css              Estilos de la maqueta del cliente consumidor
+│  └─ admin.css                 Estilos de la maqueta del cliente administrador
 ├─ src/
 │  ├─ main.jsx                  Punto de entrada: monta React con HashRouter
 │  ├─ App.jsx                   Tabla de rutas
@@ -59,30 +62,36 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  ├─ store.js                  Capa de estado: localStorage, acciones de órdenes y hook
 │  ├─ store.test.js             Tests del store y de sus acciones
 │  ├─ lib/
-│  │  ├─ format.js              Formato de precios en pesos argentinos
-│  │  └─ format.test.js         Tests de las utilidades de formato
+│  │  ├─ format.js              Formato de precios, hora y tiempo transcurrido
+│  │  ├─ format.test.js         Tests de las utilidades de formato
+│  │  └─ useNow.js              Hook que actualiza la hora cada segundo
 │  ├─ components/
 │  │  ├─ Layout.jsx             Menú superior + contenido + pie
 │  │  ├─ TopMenu.jsx            Marca y enlaces a las dos maquetas
-│  │  └─ consumer/
-│  │     ├─ ConsumerApp.jsx     Orquesta la mesa: cuenta, menú, carrito y pago
-│  │     ├─ TablePicker.jsx     Selector de mesa (simula el QR de cada mesa)
-│  │     ├─ Catalog.jsx         Menú por categorías
-│  │     ├─ Cart.jsx            Carrito y botón "Enviar pedido"
-│  │     ├─ OrderSummary.jsx    Cuenta de la mesa: estados, edición y acciones
-│  │     └─ PaymentSimulation.jsx  Modal de pago simulado (Mercado Pago)
+│  │  ├─ consumer/
+│  │  │  ├─ ConsumerApp.jsx     Orquesta la mesa: cuenta, menú, carrito y pago
+│  │  │  ├─ TablePicker.jsx     Selector de mesa (simula el QR de cada mesa)
+│  │  │  ├─ Catalog.jsx         Menú por categorías
+│  │  │  ├─ Cart.jsx            Carrito y botón "Enviar pedido"
+│  │  │  ├─ OrderSummary.jsx    Cuenta de la mesa: estados, edición y acciones
+│  │  │  └─ PaymentSimulation.jsx  Modal de pago simulado (Mercado Pago)
+│  │  └─ admin/
+│  │     ├─ TableMap.jsx        Mapa de mesas con colores por estado y leyenda
+│  │     ├─ OrdersQueue.jsx     Cola de pedidos pendientes por antigüedad
+│  │     └─ OrderPanel.jsx      Panel de la orden: preparar, despachar y cobrar
 │  └─ pages/
 │     ├─ Home.jsx               Portada
 │     ├─ ConsumerMockup.jsx     Cliente consumidor: mesa por URL ("?mesa=N")
 │     ├─ ConsumerMockup.test.jsx  Smoke tests de render de la página
-│     ├─ AdminMockup.jsx        Cliente administrador (placeholder con funciones previstas)
-│     ├─ PlaceholderPage.jsx    Plantilla compartida por los placeholders
+│     ├─ AdminMockup.jsx        Cliente administrador: orquesta mapa, cola y panel
+│     ├─ AdminMockup.test.jsx   Smoke tests de render del administrador y su panel
 │     └─ NotFound.jsx           Página 404
 ├─ docs/
 │  ├─ features-proyecto-real.md Features que se implementan en el proyecto real
 │  ├─ decisiones-maqueta.md     Decisiones específicas de la maqueta
 │  └─ guia-lectura-codigo.md    Guía didáctica de lectura del código
 ├─ odd/tasks/maqueta-base.md    Feature document del primer entregable (ODD)
+├─ odd/tasks/maqueta-admin.md   Feature document del entregable del administrador (ODD)
 └─ public/favicon.svg           Ícono ☕
 ```
 

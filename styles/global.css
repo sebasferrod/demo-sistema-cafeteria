@@ -27,6 +27,7 @@
   --color-mesa-pendiente: #d64545;    /* rojo: pedido sin atender */
   --color-mesa-preparacion: #c026a8;  /* magenta: pedido en preparación */
   --color-mesa-despachada: #1aa3b8;   /* cian: pedido despachado */
+  --color-mesa-cuenta: #c98a00;       /* ámbar: cuenta solicitada (lista para cobro) */
 
   /* Radios, sombras y medidas reutilizables */
   --radio: 18px;
@@ -307,6 +308,9 @@ code {
 
 /* Botones reutilizables */
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font: inherit;
   font-weight: 600;
   padding: 0.55rem 1rem;
@@ -325,6 +329,35 @@ code {
 .button--ghost:hover {
   border-color: var(--color-acento);
   color: var(--color-acento);
+}
+
+/* Variantes de botón compartidas por los dos clientes (consumidor y administrador) */
+.button--primary {
+  background: var(--color-acento);
+  color: #fff;
+}
+
+.button--primary:hover:not(:disabled) {
+  background: #9a4423;
+}
+
+.button--sm {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.button--block {
+  width: 100%;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.button--xs {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
 }
 
 /* ---------- 6. Páginas placeholder ---------- */

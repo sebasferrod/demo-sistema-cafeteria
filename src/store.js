@@ -23,8 +23,12 @@
 import { useSyncExternalStore } from 'react'
 import salon from '../data/salon.json'
 import {
+  PEDIDO_DESPACHADO,
+  PEDIDO_EN_PREPARACION,
+  PEDIDO_PENDIENTE,
   buildPedidos,
   getActiveOrderForTable,
+  getOrderTotal,
   isPedidoEditable,
 } from './orders.js'
 
@@ -184,6 +188,9 @@ export function resetState() {
    Son las únicas funciones que modifican las órdenes del estado. Las reglas
    (cómo se arma un pedido, cuándo es editable, cómo se deriva el estado) viven
    en src/orders.js; acá solo se aplican sobre el estado y se persiste.
+   Las primeras son del cliente consumidor (enviar pedido, editar, pedir
+   cuenta, pagar); las siguientes son del cliente administrador (mandar a
+   preparar, despachar, cobrar).
    ========================================================================== */
 
 /**
@@ -375,6 +382,137 @@ export function payOrder(orderId) {
               cuentaSolicitada: true,
               cuentaSolicitadaEn: item.cuentaSolicitadaEn ?? ahora,
               cerradaEn: ahora,
+            },
+      ),
+    }
+  })
+}
+
+/* ------------ Acciones del cliente administrador (mostrador) ------------ */
+
+/**
+ * Manda a preparar pedidos de una orden.
+ *
+ * `pedidoIds` es opcional:
+ *   - si se pasa un array, se mandan a preparar solo esos pedidos (un array
+ *     vacío no cambia nada);
+ *   - si se omite (`undefined`), se mandan todos los pedidos pendientes.
+ *
+ * Solo los pedidos en estado pendiente cambian; los demás se dejan igual.
+ * Se registra el momento en que empezó la preparación (preparacionIniciadaEn).
+ */
+export function prepareOrderItems(orderId, pedidoIds) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn) return prev
+
+    // null (pedidoIds undefined) significa "todos los pendientes";
+    // un array — aunque esté vacío — limita la acción a esos ids.
+    const ids = pedidoIds === undefined ? null : new Set(pedidoIds)
+    let cambio = false
+
+    const pedidos = orden.pedidos.map((pedido) => {
+      if (pedido.estado !== PEDIDO_PENDIENTE) return pedido
+      if (ids && !ids.has(pedido.id)) return pedido
+      cambio = true
+      return {
+        ...pedido,
+        estado: PEDIDO_EN_PREPARACION,
+        preparacionIniciadaEn: ahora,
+      }
+    })
+
+    if (!cambio) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id === orderId ? { ...item, pedidos } : item,
+      ),
+    }
+  })
+}
+
+/**
+ * Marca pedidos como despachados (entregados en la mesa).
+ *
+ * Se permite despachar tanto un pedido en preparación como uno pendiente:
+ * los productos que no requieren preparación (bebidas envasadas, facturas)
+ * pueden salir directo de pendiente a despachado.
+ *
+ * `pedidoIds` funciona igual que en prepareOrderItems: si se omite, se
+ * despachan todos los pedidos no despachados; si es un array, solo esos
+ * (un array vacío no cambia nada).
+ */
+export function dispatchOrderItems(orderId, pedidoIds) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn) return prev
+
+    const ids = pedidoIds === undefined ? null : new Set(pedidoIds)
+    let cambio = false
+
+    const pedidos = orden.pedidos.map((pedido) => {
+      if (pedido.estado === PEDIDO_DESPACHADO) return pedido
+      if (ids && !ids.has(pedido.id)) return pedido
+      cambio = true
+      return { ...pedido, estado: PEDIDO_DESPACHADO, despachadoEn: ahora }
+    })
+
+    if (!cambio) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id === orderId ? { ...item, pedidos } : item,
+      ),
+    }
+  })
+}
+
+/**
+ * Cobra la orden y libera la mesa.
+ *
+ * Registra quién cobró (mozo del salón) y la propina para esa persona, y
+ * guarda en `cobro` el total cobrado como foto del momento. Cierra la orden
+ * (`cerradaEn`), así que la mesa vuelve a quedar libre.
+ *
+ * Se ignora si: la orden no existe o ya está cerrada, el mozo no pertenece
+ * al salón, o la propina no es un entero mayor o igual a cero.
+ */
+export function chargeOrder(orderId, { mozoId, propina } = {}) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || orden.cerradaEn) return prev
+
+    const mozo = prev.mozos.find((item) => item.id === mozoId)
+    if (!mozo) return prev
+    if (!Number.isInteger(propina) || propina < 0) return prev
+    if (orden.pedidos.length === 0) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : {
+              ...item,
+              cuentaSolicitada: true,
+              cuentaSolicitadaEn: item.cuentaSolicitadaEn ?? ahora,
+              cerradaEn: ahora,
+              cobro: {
+                mozoId: mozo.id,
+                mozoNombre: mozo.nombre,
+                propina,
+                total: getOrderTotal(item),
+                cobradaEn: ahora,
+              },
             },
       ),
     }

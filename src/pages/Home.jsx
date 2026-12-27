@@ -30,8 +30,8 @@ const MOCKUPS = [
     icon: '🧑‍🍳',
     title: 'Cliente administrador',
     text: 'El mapa de mesas con sus estados, la cola de pedidos ordenada por antigüedad y el detalle de cada orden.',
-    ready: false,
-    status: 'Próximamente',
+    ready: true,
+    status: 'Disponible',
   },
 ]
 

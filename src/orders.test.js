@@ -6,14 +6,22 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  MESA_CUENTA_SOLICITADA,
+  MESA_DESPACHADA,
+  MESA_EN_PREPARACION,
+  MESA_LIBRE,
+  MESA_PENDIENTE,
   PEDIDO_DESPACHADO,
   PEDIDO_EN_PREPARACION,
   PEDIDO_PENDIENTE,
   buildPedidos,
   getActiveOrderForTable,
+  getDispatchedTotal,
   getOrderState,
   getOrderTotal,
+  getPendingQueue,
   getProducto,
+  getTableState,
   isOrderEditable,
   isPedidoEditable,
 } from './orders.js'
@@ -106,6 +114,28 @@ describe('getOrderTotal', () => {
   })
 })
 
+describe('getDispatchedTotal', () => {
+  it('suma solo los pedidos despachados', () => {
+    const orden = makeOrder({
+      pedidos: [
+        { estado: PEDIDO_DESPACHADO, precioUnitario: 1800, cantidad: 2 },
+        { estado: PEDIDO_DESPACHADO, precioUnitario: 900, cantidad: 2 },
+        { estado: PEDIDO_EN_PREPARACION, precioUnitario: 2100, cantidad: 1 },
+        { estado: PEDIDO_PENDIENTE, precioUnitario: 3200, cantidad: 1 },
+      ],
+    })
+
+    expect(getDispatchedTotal(orden)).toBe(1800 * 2 + 900 * 2)
+  })
+
+  it('una orden sin pedidos despachados totaliza cero', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE, precioUnitario: 1800, cantidad: 1 }],
+    })
+    expect(getDispatchedTotal(orden)).toBe(0)
+  })
+})
+
 describe('getOrderState', () => {
   it('está pendiente si algún pedido sigue pendiente', () => {
     const orden = makeOrder({
@@ -174,6 +204,78 @@ describe('editabilidad', () => {
     expect(isOrderEditable(cerrada)).toBe(false)
     expect(isPedidoEditable(conCuenta, pedidoPendiente)).toBe(false)
     expect(isPedidoEditable(cerrada, pedidoPendiente)).toBe(false)
+  })
+})
+
+describe('getTableState', () => {
+  it('devuelve libre si la mesa no tiene orden abierta', () => {
+    expect(getTableState([], 'mesa-1')).toBe(MESA_LIBRE)
+    const cerrada = makeOrder({ cerradaEn: 5000 })
+    expect(getTableState([cerrada], 'mesa-1')).toBe(MESA_LIBRE)
+  })
+
+  it('devuelve pendiente, en_preparacion o despachada según los pedidos', () => {
+    const pendiente = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE }],
+    })
+    const enPreparacion = makeOrder({
+      pedidos: [{ estado: PEDIDO_EN_PREPARACION }],
+    })
+    const despachada = makeOrder({
+      pedidos: [{ estado: PEDIDO_DESPACHADO }],
+    })
+
+    expect(getTableState([pendiente], 'mesa-1')).toBe(MESA_PENDIENTE)
+    expect(getTableState([enPreparacion], 'mesa-1')).toBe(MESA_EN_PREPARACION)
+    expect(getTableState([despachada], 'mesa-1')).toBe(MESA_DESPACHADA)
+  })
+
+  it('devuelve cuenta_solicitada cuando el cliente pidió la cuenta', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_DESPACHADO }],
+      cuentaSolicitada: true,
+    })
+    expect(getTableState([orden], 'mesa-1')).toBe(MESA_CUENTA_SOLICITADA)
+  })
+
+  it('solo mira la mesa consultada', () => {
+    const otraMesa = makeOrder({ mesaId: 'mesa-2', pedidos: [{ estado: PEDIDO_PENDIENTE }] })
+    expect(getTableState([otraMesa], 'mesa-1')).toBe(MESA_LIBRE)
+  })
+})
+
+describe('getPendingQueue', () => {
+  it('lista solo pedidos pendientes de órdenes abiertas, del más antiguo al más reciente', () => {
+    const orden1 = makeOrder({
+      id: 'orden-1',
+      pedidos: [
+        { id: 'orden-1-p1', estado: PEDIDO_PENDIENTE, agregadoEn: 3000 },
+        { id: 'orden-1-p2', estado: PEDIDO_EN_PREPARACION, agregadoEn: 1000 },
+      ],
+    })
+    const orden2 = makeOrder({
+      id: 'orden-2',
+      numero: 2,
+      mesaId: 'mesa-2',
+      pedidos: [{ id: 'orden-2-p1', estado: PEDIDO_PENDIENTE, agregadoEn: 1000 }],
+    })
+    const ordenCerrada = makeOrder({
+      id: 'orden-3',
+      numero: 3,
+      mesaId: 'mesa-3',
+      pedidos: [{ id: 'orden-3-p1', estado: PEDIDO_PENDIENTE, agregadoEn: 500 }],
+      cerradaEn: 9000,
+    })
+
+    const cola = getPendingQueue([orden1, orden2, ordenCerrada])
+
+    expect(cola.map((item) => item.pedido.id)).toEqual(['orden-2-p1', 'orden-1-p1'])
+    expect(cola[0].orden.id).toBe('orden-2')
+  })
+
+  it('devuelve una cola vacía si no hay pedidos pendientes', () => {
+    const orden = makeOrder({ pedidos: [{ id: 'orden-1-p1', estado: PEDIDO_DESPACHADO, agregadoEn: 1000 }] })
+    expect(getPendingQueue([orden])).toEqual([])
   })
 })
 

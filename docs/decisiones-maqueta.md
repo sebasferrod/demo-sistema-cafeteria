@@ -32,6 +32,16 @@ Documento vivo. Registra lo que es **propio de la maqueta** (no del producto rea
 | D19 | El pago con Mercado Pago es un modal simulado que al confirmar cierra la orden (`cerradaEn`) y libera la mesa; no exige pedir la cuenta antes. | En el proyecto real el pago lo maneja la pasarela; en la maqueta se simula el circuito completo desde el celular sin necesitar servidor ni credenciales. |
 | D20 | Al enviar un pedido se copian nombre, precio unitario y `requierePreparacion` del catálogo (snapshot), para que un cambio futuro del catálogo no altere cuentas ya abiertas. | Conserva las condiciones pactadas al momento de pedir y evita que una edición del catálogo modifique cuentas en curso. |
 | D21 | Los tests de interfaz son smoke tests con `renderToStaticMarkup` (sin navegador), no end-to-end. | Verifican que las pantallas se armen con los datos y textos esperados sin sumar un navegador de pruebas a una maqueta estática. |
+| D22 | El estado de cada mesa se deriva de su orden abierta con `getTableState`; nunca se guarda un estado de mesa. | Sigue el criterio de D11: el color del mapa siempre refleja las órdenes reales y no puede desincronizarse de ellas. |
+| D23 | La cola de pedidos son los pedidos `pendiente` de órdenes abiertas (incluye órdenes con cuenta solicitada), ordenados por `agregadoEn` ascendente; el tiempo de espera se recalcula cada segundo con `useNow` y no se persiste. | El anteproyecto pide los más antiguos arriba y el tiempo de espera en vivo; derivar la cola de las órdenes evita duplicar datos y el temporizador solo afecta la vista. |
+| D24 | `dispatchOrderItems` permite pasar directo de `pendiente` a `despachado` (productos sin preparación) además de desde `en_preparacion`; las acciones de preparar/despachar aceptan una lista de ids o, si se omite, todos los que correspondan. | Permite vender bebidas envasadas o facturas sin pasarlas por preparación y cubre tanto la acción individual como la grupal del panel. |
+| D25 | Se agrega el color ámbar (`--color-mesa-cuenta`) para "cuenta solicitada" / lista para cobro: el anteproyecto nombra ese estado pero solo define cuatro colores. | Sin un color propio, la mesa lista para cobro se confundiría con "despachada" o "libre" en el mapa. |
+| D26 | `chargeOrder` exige un mozo del salón y una propina entera ≥ 0, guarda `cobro { mozoId, mozoNombre, propina, total, cobradaEn }` y cierra la orden (libera la mesa); es idempotente (una orden cerrada no se vuelve a cobrar). | Aplica la regla del anteproyecto de declarar mozo y propina al cerrar la cuenta y evita registrar dos cobros sobre la misma orden. |
+| D27 | El panel de orden a pantalla completa se abre tanto al clickear una mesa ocupada como al clickear una tarjeta de la cola (un solo panel en lugar de dos overlays); las mesas libres no son clickeables. | Unifica el menú contextual del pedido y el detalle de la mesa en una sola vista, y evita abrir una orden vacía desde una mesa libre. |
+| D28 | Los estilos de orden y badges se movieron de `styles/consumer.css` a `styles/orders.css`, y las variantes de botón (`.button--primary`, `--sm`, `--block`, `--xs`, `:disabled`) pasaron a `styles/global.css`, porque ahora las comparten consumidor y administrador. | Evita duplicar estilos entre los dos clientes y deja un solo lugar para los componentes visuales compartidos. |
+| D30 | El "total acumulado" del panel del administrador es el de los pedidos **despachados** (`getDispatchedTotal`); el total de toda la cuenta (`getOrderTotal`) se muestra aparte, en el formulario de cobro. | Es la lectura literal del anteproyecto: "el monto total acumulado de los pedidos despachados y los montos individuales de los pendientes y en preparacion". El monto a cobrar debe incluir todo lo consumido. |
+| D31 | En `prepareOrderItems` y `dispatchOrderItems`, omitir `pedidoIds` (`undefined`) significa "todos"; un array vacío no hace nada. | Antes un array vacío se interpretaba como "todos", lo que contradecía la documentación de la API y podía sorprender a quien la llamara desde código. |
+| D29 | `PlaceholderPage.jsx` se eliminó: ya no quedan páginas placeholder activas. | Las dos maquetas ya son páginas reales; mantener una plantilla sin uso confunde la lectura del código. |
 
 ## Simulaciones previstas
 
@@ -40,6 +50,7 @@ Se completará a medida que se implementen los flujos:
 - **Pago con Mercado Pago**: ya implementado como modal simulado (`PaymentSimulation`): al confirmar se cierra la orden (`cerradaEn`) y la mesa queda libre. No hay integración real con la pasarela.
 - **Multi-local**: en principio un solo local de demo; se verá si conviene un selector de locales simulado.
 - **Sincronización offline**: no aplica; el localStorage ya es la única fuente.
+- **Extras del administrador** (mesas esclavas, edición del mapa, agregar pedidos desde el mostrador, cancelaciones y descuentos): quedan para un entregable posterior, fuera del núcleo actual.
 
 ## Cómo agregar una decisión
 

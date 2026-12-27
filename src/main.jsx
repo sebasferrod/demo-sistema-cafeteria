@@ -14,6 +14,8 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App.jsx'
 import '../styles/global.css'
+// Estilos compartidos de la cuenta/orden (consumidor y administrador).
+import '../styles/orders.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

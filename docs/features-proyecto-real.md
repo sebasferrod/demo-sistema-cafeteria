@@ -22,7 +22,7 @@ El cliente final accede desde el **QR de su mesa**. Cada mesa tiene una URL prop
 | Pedir la cuenta | Solicita el cierre; el mozo cobra todo lo consumido. | Sí |
 | Pago con Mercado Pago | Paga automáticamente desde el celular; al pagar se cierra la orden. | Simulado |
 
-> En la maqueta, los estados "en preparación" y "despachado" de un pedido los va a producir el cliente administrador; mientras tanto un pedido enviado queda en "pendiente" hasta que se paga la cuenta.
+> En la maqueta, los estados "en preparación" y "despachado" de un pedido ya los produce el cliente administrador desde el mapa, la cola y el panel de la orden. El consumidor ve cómo su pedido avanza y se bloquea la edición cuando el administrador lo manda a preparar.
 
 ## 2. Cliente administrador
 
@@ -30,17 +30,17 @@ Es la interfaz del local (mostrador o máquina del negocio). Corre en paralelo p
 
 | Feature | Qué hace | En la maqueta |
 | --- | --- | --- |
-| Mapa de mesas | Recuadros de cada mesa con su cantidad de sillas. Cambian de color según el estado del pedido. | Sí (pendiente) |
-| Estados de mesa | Verde: libre. Rojo: pedido sin atender. Magenta: pedido en preparación. Cian: pedido despachado. | Sí (pendiente) |
-| Edición del mapa | El administrador modifica el mapa: mesas y cantidad de sillas. | Sí (pendiente) |
-| Panel de la orden | Al hacer click en una mesa, la orden actual ocupa todo el mapa: pedidos despachados, en preparación, pendientes, precios individuales y total acumulado. | Sí (pendiente) |
-| Cola de pedidos | Lista lateral ordenada por tiempo (arriba el más antiguo). Cada tarjeta muestra mesa, número de orden, hora y tiempo de espera. Al despachar, sale de la cola. | Sí (pendiente) |
-| Menú contextual del pedido | Al clickear un pedido, se abre por encima del mapa y se puede mandar a preparar o marcar despachado de forma individual o grupal. | Sí (pendiente) |
-| Agregar pedidos a una orden | El mozo puede cargar productos como en la cafetería clásica. | Sí (pendiente) |
-| Mesas unidas (esclavas) | Una mesa puede marcarse como esclava de la que inició la orden; queda ocupada aunque no tenga pedidos propios y se libera junto con la principal. | Sí (pendiente) |
-| Cancelaciones | Cancelar un pedido y descontarlo de la cuenta con botones específicos. | Sí (pendiente) |
-| Descuentos | Aplicar descuentos a discreción de la casa. | Sí (pendiente) |
-| Propina y mozos | Al cerrar la orden se registra qué mozo o camarera atendió y el monto específico de la propina. | Sí (pendiente) |
+| Mapa de mesas | Recuadros de cada mesa con su cantidad de sillas. Cambian de color según el estado del pedido. | Sí |
+| Estados de mesa | Verde: libre. Rojo: pedido sin atender. Magenta: pedido en preparación. Cian: pedido despachado. | Sí |
+| Edición del mapa | El administrador modifica el mapa: mesas y cantidad de sillas. | Pendiente (fuera del núcleo) |
+| Panel de la orden | Al hacer click en una mesa, la orden actual ocupa todo el mapa: pedidos despachados, en preparación, pendientes, precios individuales y total acumulado. | Sí |
+| Cola de pedidos | Lista lateral ordenada por tiempo (arriba el más antiguo). Cada tarjeta muestra mesa, número de orden, hora y tiempo de espera. Al despachar, sale de la cola. | Sí |
+| Menú contextual del pedido | Al clickear un pedido, se abre por encima del mapa y se puede mandar a preparar o marcar despachado de forma individual o grupal. | Sí |
+| Agregar pedidos a una orden | El mozo puede cargar productos como en la cafetería clásica. | Pendiente |
+| Mesas unidas (esclavas) | Una mesa puede marcarse como esclava de la que inició la orden; queda ocupada aunque no tenga pedidos propios y se libera junto con la principal. | Pendiente |
+| Cancelaciones | Cancelar un pedido y descontarlo de la cuenta con botones específicos. | Pendiente |
+| Descuentos | Aplicar descuentos a discreción de la casa. | Pendiente |
+| Propina y mozos | Al cerrar la orden se registra qué mozo o camarera atendió y el monto específico de la propina. | Sí |
 
 ## 3. Circuito de una orden
 
