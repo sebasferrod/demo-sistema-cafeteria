@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "moneda": "ARS",
+  "categorias": [
+    { "id": "cafeteria", "nombre": "Cafetería" },
+    { "id": "panaderia", "nombre": "Panadería" },
+    { "id": "bebidas-frias", "nombre": "Bebidas frías" },
+    { "id": "comidas", "nombre": "Comidas" }
+  ],
+  "productos": [
+    {
+      "id": "cafe-chico",
+      "nombre": "Café chico",
+      "categoria": "cafeteria",
+      "precio": 1800,
+      "descripcion": "Espresso con leche, taza chica de 150 ml.",
+      "emoji": "☕",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "cortado",
+      "nombre": "Cortado",
+      "categoria": "cafeteria",
+      "precio": 2100,
+      "descripcion": "Espresso cortado con un chorrito de leche.",
+      "emoji": "☕",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "capuchino",
+      "nombre": "Capuchino",
+      "categoria": "cafeteria",
+      "precio": 3200,
+      "descripcion": "Espresso con leche vaporizada y espuma.",
+      "emoji": "☕",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "submarino",
+      "nombre": "Submarino",
+      "categoria": "cafeteria",
+      "precio": 3400,
+      "descripcion": "Leche caliente con barrita de chocolate.",
+      "emoji": "🍫",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "te-saquito",
+      "nombre": "Té en saquito",
+      "categoria": "cafeteria",
+      "precio": 1600,
+      "descripcion": "Té negro, verde o de hierbas.",
+      "emoji": "🍵",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "medialuna-manteca",
+      "nombre": "Medialuna de manteca",
+      "categoria": "panaderia",
+      "precio": 900,
+      "descripcion": "Medialuna recién horneada.",
+      "emoji": "🥐",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "factura-crema",
+      "nombre": "Factura de crema",
+      "categoria": "panaderia",
+      "precio": 800,
+      "descripcion": "Factura dulce rellena de crema pastelera.",
+      "emoji": "🥮",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "porcion-rogel",
+      "nombre": "Porción de rogel",
+      "categoria": "panaderia",
+      "precio": 2600,
+      "descripcion": "Torta rogel de tres capas con dulce de leche.",
+      "emoji": "🍰",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "agua-mineral",
+      "nombre": "Agua mineral 500 ml",
+      "categoria": "bebidas-frias",
+      "precio": 1200,
+      "descripcion": "Agua mineral sin gas, botella de 500 ml.",
+      "emoji": "💧",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "gaseosa-linea",
+      "nombre": "Gaseosa 500 ml",
+      "categoria": "bebidas-frias",
+      "precio": 1800,
+      "descripcion": "Gaseosa de línea, botella de 500 ml.",
+      "emoji": "🥤",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "jugo-naranja",
+      "nombre": "Jugo de naranja exprimido",
+      "categoria": "bebidas-frias",
+      "precio": 2800,
+      "descripcion": "Jugo de naranja exprimido en el momento.",
+      "emoji": "🍊",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "cerveza-artesanal",
+      "nombre": "Cerveza artesanal",
+      "categoria": "bebidas-frias",
+      "precio": 3200,
+      "descripcion": "Pinta de cerveza artesanal del mes.",
+      "emoji": "🍺",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "tostado-jq",
+      "nombre": "Tostado de jamón y queso",
+      "categoria": "comidas",
+      "precio": 2600,
+      "descripcion": "Sándwich tostado de jamón cocido y queso.",
+      "emoji": "🥪",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "sandwich-miga",
+      "nombre": "Trío de sándwiches de miga",
+      "categoria": "comidas",
+      "precio": 2800,
+      "descripcion": "Tres sándwiches de miga surtidos.",
+      "emoji": "🥪",
+      "requierePreparacion": false,
+      "disponible": true
+    },
+    {
+      "id": "hamburguesa-completa",
+      "nombre": "Hamburguesa completa",
+      "categoria": "comidas",
+      "precio": 5400,
+      "descripcion": "Medallón casero con queso, lechuga, tomate y huevo.",
+      "emoji": "🍔",
+      "requierePreparacion": true,
+      "disponible": true
+    },
+    {
+      "id": "ensalada-cesar",
+      "nombre": "Ensalada César",
+      "categoria": "comidas",
+      "precio": 4200,
+      "descripcion": "Lechuga, pollo grillado, parmesano y aderezo César.",
+      "emoji": "🥗",
+      "requierePreparacion": true,
+      "disponible": true
+    }
+  ]
+}

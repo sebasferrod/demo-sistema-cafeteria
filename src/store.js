@@ -1,0 +1,201 @@
+/**
+ * store.js — Capa de estado compartida de la maqueta.
+ *
+ * ¿Por qué existe este archivo?
+ *   La maqueta no tiene servidor ni base de datos (se publica en GitHub Pages),
+ *   así que el "estado del local" (mesas, órdenes, mozos) vive en el
+ *   `localStorage` del navegador. Este módulo es el ÚNICO lugar que lee y
+ *   escribe ese estado; el resto de la app pide datos y pide cambios acá.
+ *
+ * Piezas:
+ *   - `getState()`            → devuelve una foto del estado actual.
+ *   - `setState(updater)`     → aplica un cambio, guarda y avisa a los suscriptores.
+ *   - `subscribe(listener)`   → registra una función que se ejecuta en cada cambio.
+ *   - `useStore(selector)`    → hook de React que conecta un componente al store.
+ *   - `resetState()`          → vuelve todo a cero (borra lo guardado).
+ *
+ * Sincronización entre pestañas:
+ *   El cliente consumidor y el cliente administrador pueden abrirse en dos
+ *   pestañas del mismo navegador. Cuando una pestaña guarda, el navegador
+ *   dispara el evento `storage` en las demás; este módulo lo escucha y
+ *   refresca su estado en memoria para que ambas vistas se mantengan al día.
+ */
+import { useSyncExternalStore } from 'react'
+import salon from '../data/salon.json'
+
+/**
+ * Clave con la que se guarda el estado en localStorage.
+ * Incluye la versión (`:v1`) para poder cambiar el formato más adelante sin
+ * pisar datos viejos de visitantes que ya abrieron la maqueta.
+ */
+export const STORAGE_KEY = 'sistema-cafeteria-demo:v1'
+
+/** Versión del formato del estado. Si no coincide con lo guardado, se descarta. */
+export const STATE_VERSION = 1
+
+/**
+ * Estado inicial de la maqueta: el salón definido en `data/salon.json`
+ * (mesas y mozos) más las estructuras vacías que irán llenando los flujos
+ * de consumidor y administrador.
+ *
+ * Se devuelve siempre un objeto nuevo (copias) para que nadie modifique
+ * por accidente el JSON importado, que es de solo lectura.
+ */
+export function createInitialState() {
+  return {
+    version: STATE_VERSION,
+    salon: { nombre: salon.nombre },
+    // Copias de las mesas del salón. El estado de cada mesa (libre, ocupada,
+    // con pedidos pendientes, etc.) se derivará de las órdenes más adelante.
+    mesas: salon.mesas.map((mesa) => ({ ...mesa })),
+    mozos: salon.mozos.map((mozo) => ({ ...mozo })),
+    // Órdenes activas y cerradas. En esta entrega todavía no se crean:
+    // los flujos de consumidor y administrador las van a ir llenando.
+    ordenes: [],
+    // Número que se le asigna a la próxima orden que se cree.
+    proximoNumeroOrden: 1,
+  }
+}
+
+/**
+ * Devuelve el almacenamiento local del navegador, o `null` si no está
+ * disponible (por ejemplo en tests, en SSR o si el navegador lo bloquea).
+ * Todo el módulo tolera que devuelva `null`: la maqueta funciona en memoria.
+ */
+function getStorage() {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Lee el estado guardado en localStorage y lo valida.
+ * Ante cualquier problema (no hay nada guardado, el JSON está roto o la
+ * versión no coincide) devuelve un estado inicial limpio.
+ */
+export function loadState() {
+  const storage = getStorage()
+  if (!storage) return createInitialState()
+
+  try {
+    const raw = storage.getItem(STORAGE_KEY)
+    if (!raw) return createInitialState()
+
+    const parsed = JSON.parse(raw)
+    if (!parsed || parsed.version !== STATE_VERSION) return createInitialState()
+
+    // Mezclamos con el estado inicial para completar claves que pudieran
+    // faltar si el formato creció sin cambiar de versión.
+    return { ...createInitialState(), ...parsed }
+  } catch {
+    // JSON corrupto: lo descartamos y arrancamos de cero.
+    return createInitialState()
+  }
+}
+
+/**
+ * Guarda el estado en localStorage. Si falla (sin espacio, modo privado,
+ * storage bloqueado), la maqueta sigue funcionando en memoria.
+ */
+function persist(state) {
+  const storage = getStorage()
+  if (!storage) return
+
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // Tragamos el error a propósito: perder la persistencia no debe romper la UI.
+  }
+}
+
+/** Estado actual en memoria. Se inicializa leyendo lo que haya en localStorage. */
+let state = loadState()
+
+/** Conjunto de funciones a avisar cuando el estado cambia. */
+const listeners = new Set()
+
+/** Devuelve el estado actual (solo lectura: no lo modifiques a mano). */
+export function getState() {
+  return state
+}
+
+/**
+ * Aplica un cambio de estado.
+ *
+ * `updater` puede ser:
+ *   - una función `(estadoActual) => estadoNuevo`, o
+ *   - directamente el objeto nuevo.
+ *
+ * Si el estado no cambió (misma referencia), no guarda ni notifica.
+ * Escribir siempre un objeto nuevo evita mutaciones silenciosas que React
+ * no detectaría.
+ */
+export function setState(updater) {
+  const nextState = typeof updater === 'function' ? updater(state) : updater
+  if (nextState === state) return
+
+  state = nextState
+  persist(state)
+  notify()
+}
+
+/** Ejecuta a todos los suscriptores. */
+function notify() {
+  listeners.forEach((listener) => listener())
+}
+
+/**
+ * Registra una función que se ejecuta cada vez que cambia el estado.
+ * Devuelve una función para desuscribirse (React la usa al desmontar).
+ */
+export function subscribe(listener) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/**
+ * Borra lo guardado en localStorage y vuelve al estado inicial.
+ * Útil para "reiniciar la maqueta" durante una demostración.
+ */
+export function resetState() {
+  const storage = getStorage()
+  if (storage) {
+    try {
+      storage.removeItem(STORAGE_KEY)
+    } catch {
+      // Si no se puede borrar, igual reseteamos el estado en memoria.
+    }
+  }
+  state = createInitialState()
+  notify()
+}
+
+/**
+ * Hook de React para leer el store desde un componente.
+ *
+ * Uso típico:
+ *   const state = useStore()
+ *   const cantidad = useStore((s) => s.ordenes.length)
+ *
+ * Importante: el selector debe devolver un valor "estable", es decir un
+ * primitivo o una referencia que ya vive dentro del estado. Si el selector
+ * crea un objeto nuevo en cada llamada (por ejemplo `s => ({ ...s })`),
+ * React entra en un bucle de re-renderizados.
+ */
+export function useStore(selector = (snapshot) => snapshot) {
+  return useSyncExternalStore(subscribe, () => selector(getState()))
+}
+
+// Sincronización entre pestañas: si otra pestaña guarda un estado nuevo,
+// releemos lo guardado y avisamos a los componentes de esta pestaña.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY) return
+    state = loadState()
+    notify()
+  })
+}

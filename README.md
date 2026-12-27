@@ -1,0 +1,141 @@
+# Sistema de Cafetería — Maqueta
+
+Maqueta demostrativa de un sistema de gestión para **cafeterías, bares y restaurantes**, pensada para mostrar el proyecto a potenciales clientes desde un sitio estático publicado en **GitHub Pages**.
+
+No tiene servidor ni base de datos: los datos del visitante se guardan en el **localStorage** de su navegador y el catálogo de productos está **hardcodeado en un JSON**.
+
+> El proyecto real (backend, base de datos en la nube, Mercado Pago, modo offline) está descrito en [`docs/features-proyecto-real.md`](docs/features-proyecto-real.md).
+> Las decisiones propias de la maqueta están en [`docs/decisiones-maqueta.md`](docs/decisiones-maqueta.md).
+
+## Estado de avance
+
+| Entregable | Estado |
+| --- | --- |
+| Base compartida: portada, menú superior, estilos, store, catálogo, docs y guía | ✅ Listo |
+| Maqueta del cliente consumidor | ⏳ Pendiente |
+| Maqueta del cliente administrador | ⏳ Pendiente |
+
+## Cómo correrla
+
+Requisitos: Node.js 20 o superior (probado con Node 24) y npm.
+
+```bash
+npm install       # instala las dependencias
+npm run dev       # servidor de desarrollo con recarga automática
+npm test          # corre los tests unitarios (Vitest)
+npm run build     # genera la versión estática en dist/
+npm run preview   # sirve dist/ localmente para probar el build
+```
+
+La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `/#/administrador`), así que funcionan directamente en un sitio estático.
+
+## Rutas
+
+| Ruta | Página |
+| --- | --- |
+| `/#/` | Portada con los enlaces a las dos maquetas |
+| `/#/consumidor` | Maqueta del cliente consumidor (pendiente) |
+| `/#/administrador` | Maqueta del cliente administrador (pendiente) |
+
+## Estructura del proyecto
+
+```text
+├─ anteproyecto.md              Documento original de la idea de proyecto
+├─ index.html                   Página que carga Vite; contiene el <div id="root">
+├─ vite.config.js               Configuración de Vite (base relativa para GitHub Pages)
+├─ vitest.config.js             Configuración de los tests
+├─ data/
+│  ├─ productos.json            Catálogo hardcodeado de productos
+│  └─ salon.json                Mesas y mozos del local
+├─ styles/
+│  └─ global.css                Variables de diseño, layout, menú, portada, placeholder
+├─ src/
+│  ├─ main.jsx                  Punto de entrada: monta React con HashRouter
+│  ├─ App.jsx                   Tabla de rutas
+│  ├─ store.js                  Capa de estado: lectura/escritura en localStorage + hook
+│  ├─ store.test.js             Tests de la capa de estado
+│  ├─ components/
+│  │  ├─ Layout.jsx             Menú superior + contenido + pie
+│  │  └─ TopMenu.jsx            Marca y enlaces a las dos maquetas
+│  └─ pages/
+│     ├─ Home.jsx               Portada
+│     ├─ ConsumerMockup.jsx     Cliente consumidor (placeholder con funciones previstas)
+│     ├─ AdminMockup.jsx        Cliente administrador (placeholder con funciones previstas)
+│     ├─ PlaceholderPage.jsx    Plantilla compartida por los dos placeholders
+│     └─ NotFound.jsx           Página 404
+├─ docs/
+│  ├─ features-proyecto-real.md Features que se implementan en el proyecto real
+│  ├─ decisiones-maqueta.md     Decisiones específicas de la maqueta
+│  └─ guia-lectura-codigo.md    Guía didáctica de lectura del código
+├─ odd/tasks/maqueta-base.md    Feature document del primer entregable (ODD)
+└─ public/favicon.svg           Ícono ☕
+```
+
+## Cómo publicarla en GitHub Pages
+
+La configuración ya está preparada (`base: './'` en `vite.config.js` y `HashRouter`), así que no hace falta tocar rutas. Pasos:
+
+1. Crear el repositorio en GitHub y subir el proyecto:
+
+   ```bash
+   git init -b main
+   git add .
+   git commit -m "chore: base de la maqueta del sistema de cafetería"
+   git remote add origin https://github.com/<usuario>/<repo>.git
+   git push -u origin main
+   ```
+
+2. En el repositorio: **Settings → Pages → Source: GitHub Actions**.
+3. Agregar el workflow `.github/workflows/deploy.yml` que hace `npm ci`, `npm test`, `npm run build` y publica `dist/`:
+
+   ```yaml
+   name: Deploy to GitHub Pages
+
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+
+   permissions:
+     contents: read
+     pages: write
+     id-token: write
+
+   concurrency:
+     group: pages
+     cancel-in-progress: true
+
+   jobs:
+     build:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 24
+             cache: npm
+         - run: npm ci
+         - run: npm test
+         - run: npm run build
+         - uses: actions/upload-pages-artifact@v3
+           with:
+             path: dist
+
+     deploy:
+       needs: build
+       environment:
+         name: github-pages
+         url: ${{ steps.deployment.outputs.page_url }}
+       runs-on: ubuntu-latest
+       steps:
+         - id: deployment
+           uses: actions/deploy-pages@v4
+   ```
+
+4. Cada push a `main` vuelve a publicar la maqueta. La URL queda como `https://<usuario>.github.io/<repo>/`.
+
+## Documentación
+
+- [`docs/features-proyecto-real.md`](docs/features-proyecto-real.md) — qué se va a implementar en el proyecto real y qué de eso se muestra en la maqueta.
+- [`docs/decisiones-maqueta.md`](docs/decisiones-maqueta.md) — decisiones técnicas propias de la maqueta (localStorage, JSON, rutas por hash, etc.).
+- [`docs/guia-lectura-codigo.md`](docs/guia-lectura-codigo.md) — guía didáctica para leer el código implementado.
