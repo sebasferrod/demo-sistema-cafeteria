@@ -18,6 +18,7 @@ import { formatPrice } from '../../lib/format.js'
 import {
   getActiveOrderForTable,
   getCategorias,
+  getMasterTableId,
   getOrderTotal,
   getProductos,
 } from '../../orders.js'
@@ -48,7 +49,9 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
   const productos = getProductos()
 
   // La orden abierta de la mesa (la "cuenta actual") o null si está libre.
-  const orden = getActiveOrderForTable(state.ordenes, mesa.id)
+  // Si la mesa es esclava de otra, la cuenta es la de su mesa principal.
+  const principalId = getMasterTableId(state.mesas, mesa.id)
+  const orden = getActiveOrderForTable(state.ordenes, principalId)
   const cuentaPedida = Boolean(orden && orden.cuentaSolicitada)
 
   // Pasamos el carrito a una lista [{ producto, cantidad }] para mostrar.

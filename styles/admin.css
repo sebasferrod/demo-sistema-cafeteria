@@ -360,6 +360,11 @@
   background: var(--color-superficie);
 }
 
+.charge__note {
+  font-size: 0.88rem;
+  color: var(--color-acento);
+}
+
 .charge__total {
   display: flex;
   align-items: center;
@@ -370,6 +375,133 @@
 .charge__error {
   font-size: 0.85rem;
   color: #b42318;
+}
+
+/* ---------- 5b. Extras del administrador ---------- */
+.admin-header__actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* Campos chicos (editor del mapa, cantidad para agregar pedidos) */
+.field--tiny {
+  flex: 1 1 80px;
+  min-width: 80px;
+}
+
+.field--qty {
+  flex: 0 1 100px;
+  min-width: 90px;
+}
+
+/* Agregar pedidos a la orden */
+.add-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.add-items h3 {
+  font-size: 1rem;
+}
+
+.add-items__fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+/* Mesas unidas (esclavas) */
+.slaves {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.slaves h3 {
+  font-size: 1rem;
+}
+
+.slaves__empty {
+  font-size: 0.88rem;
+  color: var(--color-tinta-suave);
+}
+
+.slaves__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.slaves__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.93rem;
+}
+
+.slaves__add {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Pedido cancelado: se ve tachado y descontado de la cuenta */
+.order-item--cancelled .order-item__name,
+.order-item--cancelled .order-item__subtotal {
+  text-decoration: line-through;
+  color: var(--color-tinta-suave);
+}
+
+.charge__total--final {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+/* Editor del mapa de mesas */
+.table-editor {
+  max-width: 860px;
+}
+
+.table-editor__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.table-editor__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px dashed var(--color-borde);
+}
+
+.table-editor__id {
+  min-width: 72px;
+  padding-bottom: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--color-tinta-suave);
+}
+
+.table-editor__add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.6rem;
+}
+
+.table-editor__add h3 {
+  font-size: 1rem;
 }
 
 /* ---------- 6. Responsive ---------- */

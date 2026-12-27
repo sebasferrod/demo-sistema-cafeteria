@@ -7,7 +7,7 @@
  * simulada que cierra la orden.
  */
 import { formatPrice } from '../../lib/format.js'
-import { getOrderTotal } from '../../orders.js'
+import { PEDIDO_CANCELADO, getOrderTotal } from '../../orders.js'
 
 export default function PaymentSimulation({ orden, onConfirm, onCancel }) {
   const total = getOrderTotal(orden)
@@ -32,7 +32,10 @@ export default function PaymentSimulation({ orden, onConfirm, onCancel }) {
         </p>
 
         <ul className="modal__items">
-          {orden.pedidos.map((pedido) => (
+          {/* Los pedidos cancelados no se cobran: no se listan. */}
+          {orden.pedidos
+            .filter((pedido) => pedido.estado !== PEDIDO_CANCELADO)
+            .map((pedido) => (
             <li key={pedido.id}>
               <span>
                 {pedido.cantidad} × {pedido.nombre}

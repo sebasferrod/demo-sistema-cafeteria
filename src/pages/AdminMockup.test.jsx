@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router-dom'
 import AdminMockup from './AdminMockup.jsx'
 import OrderPanel from '../components/admin/OrderPanel.jsx'
 import {
+  cancelOrderItem,
   dispatchOrderItems,
   getState,
   prepareOrderItems,
@@ -32,7 +33,6 @@ function createMemoryStorage() {
   }
 }
 
-/** Renderiza la página del administrador. */
 /** Normaliza los espacios no separables que usa Intl al formatear moneda. */
 function normalizar(html) {
   return html.replace(/\u00a0/g, ' ')
@@ -45,6 +45,31 @@ function render() {
       <MemoryRouter initialEntries={['/administrador']}>
         <AdminMockup />
       </MemoryRouter>,
+    ),
+  )
+}
+
+/** Renderiza el panel de la orden que está primera en el estado. */
+function renderPanel(state) {
+  const orden = state.ordenes[0]
+  const mesa = state.mesas.find((item) => item.id === orden.mesaId)
+
+  return normalizar(
+    renderToStaticMarkup(
+      <OrderPanel
+        orden={orden}
+        mesa={mesa}
+        mozos={state.mozos}
+        esclavas={[]}
+        candidatas={state.mesas.filter((item) => item.id !== orden.mesaId)}
+        onClose={() => {}}
+        onPrepare={() => {}}
+        onDispatch={() => {}}
+        onCancelItem={() => {}}
+        onAddItems={() => {}}
+        onSetSlaves={() => {}}
+        onCharge={() => {}}
+      />,
     ),
   )
 }
@@ -67,6 +92,7 @@ describe('AdminMockup', () => {
     expect(html).toContain('No hay pedidos pendientes')
     expect(html).toContain('Mesa 8')
     expect(html).toContain('Cuenta solicitada')
+    expect(html).toContain('Editar mapa')
   })
 
   it('con un pedido pendiente muestra la tarjeta en la cola con mesa y número de orden', () => {
@@ -84,33 +110,23 @@ describe('AdminMockup', () => {
 })
 
 describe('OrderPanel', () => {
-  it('muestra los pedidos agrupados, el total y el formulario de cobro con mozos', () => {
+  it('muestra pedidos agrupados, totales, extras y formulario de cobro con mozos', () => {
     sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 2 }])
-    const state = getState()
-    const orden = state.ordenes[0]
-    const mesa = state.mesas.find((item) => item.id === orden.mesaId)
 
-    const html = normalizar(
-      renderToStaticMarkup(
-        <OrderPanel
-          orden={orden}
-          mesa={mesa}
-          mozos={state.mozos}
-          onClose={() => {}}
-          onPrepare={() => {}}
-          onDispatch={() => {}}
-          onCharge={() => {}}
-        />,
-      ),
-    )
+    const html = renderPanel(getState())
 
     expect(html).toContain('Mesa 2 · Orden N° 1')
     expect(html).toContain('Pendientes')
     expect(html).toContain('2 × Café chico')
     expect(html).toContain('Mandar a preparar todo')
     expect(html).toContain('Marcar despachado todo')
+    expect(html).toContain('Cancelar')
+    expect(html).toContain('Agregar pedidos a la orden')
+    expect(html).toContain('Mesas unidas')
     expect(html).toContain('Cobrar y liberar mesa')
     expect(html).toContain('Propina (opcional)')
+    expect(html).toContain('Descuento (opcional)')
+    expect(html).toContain('Total a cobrar')
     expect(html).toContain('Lucía')
     expect(html).toContain('Martín')
     expect(html).toContain('Total acumulado de despachados')
@@ -129,25 +145,25 @@ describe('OrderPanel', () => {
     prepareOrderItems('orden-1', ['orden-1-p1'])
     dispatchOrderItems('orden-1', ['orden-1-p1'])
 
-    const state = getState()
-    const orden = state.ordenes[0]
-    const mesa = state.mesas.find((item) => item.id === orden.mesaId)
-    const html = normalizar(
-      renderToStaticMarkup(
-        <OrderPanel
-          orden={orden}
-          mesa={mesa}
-          mozos={state.mozos}
-          onClose={() => {}}
-          onPrepare={() => {}}
-          onDispatch={() => {}}
-          onCharge={() => {}}
-        />,
-      ),
-    )
+    const html = renderPanel(getState())
 
     expect(html).toContain('$ 3.600') // total acumulado de despachados
     expect(html).toContain('$ 5.700') // total de la cuenta (incluye el pendiente)
     expect(html).toContain('$ 2.100') // monto individual del pendiente
+  })
+
+  it('muestra los pedidos cancelados tachados y descontados del total', () => {
+    sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 1 },
+      { productoId: 'cortado', cantidad: 1 },
+    ])
+    cancelOrderItem('orden-1', 'orden-1-p2')
+
+    const html = renderPanel(getState())
+
+    expect(html).toContain('Cancelados')
+    expect(html).toContain('order-item--cancelled')
+    // Queda solo el café: $ 1.800 en la cuenta (sin el cortado de $ 2.100).
+    expect(html).toContain('$ 1.800')
   })
 })

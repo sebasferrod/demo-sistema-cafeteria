@@ -1,33 +1,40 @@
 /**
  * OrderPanel.jsx — panel de la orden a pantalla completa.
  *
- * Se abre al hacer click en una mesa del mapa o en una tarjeta de la cola.
- * Muestra, agrupados por estado, los pedidos despachados, en preparación y
- * pendientes, con su precio individual y el total acumulado. Desde acá el
- * mostrador puede:
+ * Se abre al hacer click en una mesa del mapa (o en una mesa esclava, que
+ * abre la orden de su principal) o en una tarjeta de la cola. Muestra,
+ * agrupados por estado, los pedidos despachados, en preparación, pendientes
+ * y cancelados, con su precio individual y el total acumulado de los
+ * despachados. Desde acá el mostrador puede:
  *   - mandar a preparar (individual o todo el grupo de pendientes);
  *   - marcar como despachado (individual o todo lo no despachado);
- *   - cobrar la orden: elegir el mozo que atendió, cargar la propina y
- *     liberar la mesa.
+ *   - cancelar un pedido que todavía no se despachó;
+ *   - agregar pedidos a la orden (modo clásico de cafetería);
+ *   - unir o desunir mesas esclavas;
+ *   - cobrar: mozo, propina, descuento opcional y total a cobrar.
  *
  * Las acciones se reciben por props; el componente no toca el store.
  */
 import { useState } from 'react'
 import { formatPrice } from '../../lib/format.js'
 import {
+  PEDIDO_CANCELADO,
   PEDIDO_DESPACHADO,
   PEDIDO_EN_PREPARACION,
   PEDIDO_PENDIENTE,
   getDispatchedTotal,
   getOrderState,
   getOrderTotal,
+  isPedidoCancelable,
 } from '../../orders.js'
+import AddItemsForm from './AddItemsForm.jsx'
 
 /** Grupos en que se muestran los pedidos. */
 const GRUPOS = [
   { estado: PEDIDO_PENDIENTE, titulo: 'Pendientes' },
   { estado: PEDIDO_EN_PREPARACION, titulo: 'En preparación' },
   { estado: PEDIDO_DESPACHADO, titulo: 'Despachados' },
+  { estado: PEDIDO_CANCELADO, titulo: 'Cancelados' },
 ]
 
 /** Texto legible del estado derivado de la orden. */
@@ -43,26 +50,44 @@ export default function OrderPanel({
   orden,
   mesa,
   mozos,
+  esclavas,
+  candidatas,
   onClose,
   onPrepare,
   onDispatch,
+  onCancelItem,
+  onAddItems,
+  onSetSlaves,
   onCharge,
 }) {
-  // Estado local del formulario de cobro.
+  // Estado local de los formularios del panel.
   const [mozoId, setMozoId] = useState(mozos[0]?.id ?? '')
   const [propina, setPropina] = useState('')
+  const [descuento, setDescuento] = useState('')
+  const [mesaElegida, setMesaElegida] = useState('')
   const [error, setError] = useState('')
 
   const estado = getOrderState(orden)
-  // Total que se cobra (toda la cuenta) y total acumulado de lo ya entregado
-  // (los pendientes y en preparación se ven solo con su monto individual).
+
+  // Total que se cobra (toda la cuenta salvo cancelados) y total acumulado
+  // de lo ya entregado (los pendientes y en preparación se ven solo con su
+  // monto individual).
   const total = getOrderTotal(orden)
   const totalDespachado = getDispatchedTotal(orden)
 
   const pendientes = orden.pedidos.filter((pedido) => pedido.estado === PEDIDO_PENDIENTE)
-  const noDespachados = orden.pedidos.filter((pedido) => pedido.estado !== PEDIDO_DESPACHADO)
+  const noDespachados = orden.pedidos.filter(
+    (pedido) =>
+      pedido.estado === PEDIDO_PENDIENTE || pedido.estado === PEDIDO_EN_PREPARACION,
+  )
 
-  /** Valida la propina y dispara el cobro. */
+  // Descuento: monto en pesos, entero, entre 0 y el total de la cuenta.
+  const descuentoNumero = descuento === '' ? 0 : Number(descuento)
+  const descuentoValido =
+    Number.isInteger(descuentoNumero) && descuentoNumero >= 0 && descuentoNumero <= total
+  const totalACobrar = descuentoValido ? total - descuentoNumero : total
+
+  /** Valida propina y descuento, y dispara el cobro. */
   function handleCharge() {
     const propinaNumero = propina === '' ? 0 : Number(propina)
 
@@ -70,9 +95,23 @@ export default function OrderPanel({
       setError('La propina debe ser un número entero mayor o igual a cero.')
       return
     }
+    if (!descuentoValido) {
+      setError(
+        'El descuento debe ser un número entero mayor o igual a cero y no puede superar el total de la cuenta.',
+      )
+      return
+    }
 
     setError('')
-    onCharge({ mozoId, propina: propinaNumero })
+    onCharge({ mozoId, propina: propinaNumero, descuento: descuentoNumero })
+  }
+
+  /** Une la mesa elegida en el select a las esclavas actuales. */
+  function handleAddSlave() {
+    if (!mesaElegida) return
+    const idsActuales = esclavas.map((item) => item.id)
+    onSetSlaves([...idsActuales, mesaElegida])
+    setMesaElegida('')
   }
 
   return (
@@ -137,7 +176,14 @@ export default function OrderPanel({
 
               <ul className="order-list">
                 {pedidos.map((pedido) => (
-                  <li key={pedido.id} className="order-item">
+                  <li
+                    key={pedido.id}
+                    className={
+                      pedido.estado === PEDIDO_CANCELADO
+                        ? 'order-item order-item--cancelled'
+                        : 'order-item'
+                    }
+                  >
                     <div className="order-item__info">
                       <span className="order-item__name">
                         {pedido.cantidad} × {pedido.nombre}
@@ -176,6 +222,16 @@ export default function OrderPanel({
                           Marcar despachado
                         </button>
                       )}
+
+                      {isPedidoCancelable(pedido) && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--xs"
+                          onClick={() => onCancelItem(pedido.id)}
+                        >
+                          Cancelar
+                        </button>
+                      )}
                     </div>
 
                     <span className="order-item__subtotal">
@@ -193,7 +249,67 @@ export default function OrderPanel({
           <strong>{formatPrice(totalDespachado)}</strong>
         </div>
 
-        {/* Formulario de cobro: mozo + propina */}
+        {/* Agregar pedidos a la orden (modo clásico de cafetería) */}
+        <AddItemsForm onAdd={onAddItems} disabled={orden.cuentaSolicitada} />
+
+        {/* Mesas unidas (esclavas) */}
+        <section className="slaves" aria-label="Mesas unidas">
+          <h3>Mesas unidas</h3>
+
+          {esclavas.length === 0 ? (
+            <p className="slaves__empty">Ninguna mesa esclava.</p>
+          ) : (
+            <ul className="slaves__list">
+              {esclavas.map((esclava) => (
+                <li key={esclava.id} className="slaves__item">
+                  <span>Mesa {esclava.numero}</span>
+                  <button
+                    type="button"
+                    className="button button--ghost button--xs"
+                    onClick={() =>
+                      onSetSlaves(
+                        esclavas
+                          .filter((item) => item.id !== esclava.id)
+                          .map((item) => item.id),
+                      )
+                    }
+                  >
+                    Desunir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {candidatas.length > 0 && (
+            <div className="slaves__add">
+              <label className="field">
+                <span>Unir con la mesa</span>
+                <select
+                  value={mesaElegida}
+                  onChange={(event) => setMesaElegida(event.target.value)}
+                >
+                  <option value="">Elegí una mesa…</option>
+                  {candidatas.map((candidata) => (
+                    <option key={candidata.id} value={candidata.id}>
+                      Mesa {candidata.numero}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                onClick={handleAddSlave}
+                disabled={!mesaElegida}
+              >
+                Unir mesa
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Formulario de cobro: mozo + propina + descuento */}
         <section className="charge" aria-label="Cobro de la orden">
           <h3>Cobrar y liberar mesa</h3>
 
@@ -220,11 +336,35 @@ export default function OrderPanel({
                 onChange={(event) => setPropina(event.target.value)}
               />
             </label>
+
+            <label className="field">
+              <span>Descuento (opcional)</span>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                value={descuento}
+                placeholder="0"
+                onChange={(event) => setDescuento(event.target.value)}
+              />
+            </label>
           </div>
 
           <div className="charge__total">
             <span>Total de la cuenta</span>
             <strong>{formatPrice(total)}</strong>
+          </div>
+
+          {descuentoValido && descuentoNumero > 0 && (
+            <div className="charge__total">
+              <span>Descuento</span>
+              <strong>− {formatPrice(descuentoNumero)}</strong>
+            </div>
+          )}
+
+          <div className="charge__total charge__total--final">
+            <span>Total a cobrar</span>
+            <strong>{formatPrice(totalACobrar)}</strong>
           </div>
 
           {error && (

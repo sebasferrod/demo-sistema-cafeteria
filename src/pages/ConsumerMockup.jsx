@@ -11,7 +11,7 @@
  *   - <ConsumerApp />   con la mesa ya resuelta.
  */
 import { Link, useSearchParams } from 'react-router-dom'
-import { getActiveOrderForTable } from '../orders.js'
+import { getActiveOrderForTable, getMasterTableId } from '../orders.js'
 import { useStore } from '../store.js'
 import ConsumerApp from '../components/consumer/ConsumerApp.jsx'
 import TablePicker from '../components/consumer/TablePicker.jsx'
@@ -32,7 +32,10 @@ export default function ConsumerMockup() {
     // Sin mesa en la URL: se muestra el selector (como el QR de cada mesa).
     const mesas = state.mesas.map((item) => ({
       ...item,
-      ocupada: Boolean(getActiveOrderForTable(state.ordenes, item.id)),
+      // Una mesa esclava está ocupada si lo está su mesa principal.
+      ocupada: Boolean(
+        getActiveOrderForTable(state.ordenes, getMasterTableId(state.mesas, item.id)),
+      ),
     }))
 
     return (

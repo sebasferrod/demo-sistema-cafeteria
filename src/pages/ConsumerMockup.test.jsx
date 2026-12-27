@@ -9,7 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import ConsumerMockup from './ConsumerMockup.jsx'
-import { requestBill, resetState, sendOrder } from '../store.js'
+import PaymentSimulation from '../components/consumer/PaymentSimulation.jsx'
+import {
+  cancelOrderItem,
+  getState,
+  requestBill,
+  resetState,
+  sendOrder,
+  setSlaveTables,
+} from '../store.js'
 
 /** localStorage falso, igual que en store.test.js. */
 function createMemoryStorage() {
@@ -83,5 +91,31 @@ describe('ConsumerMockup', () => {
     expect(html).toContain('Cuenta solicitada')
     expect(html).toContain('La cuenta ya está pedida')
     expect(html).toContain('Pediste la cuenta')
+  })
+
+  it('en una mesa esclava muestra la cuenta de su principal (no "mesa libre")', () => {
+    sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    setSlaveTables('mesa-1', ['mesa-2'])
+
+    const html = render('/consumidor?mesa=2')
+
+    expect(html).not.toContain('mesa libre')
+    expect(html).toContain('Cuenta N° 1')
+  })
+
+  it('el modal de pago no lista pedidos cancelados', () => {
+    sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 1 },
+      { productoId: 'cortado', cantidad: 1 },
+    ])
+    cancelOrderItem('orden-1', 'orden-1-p2')
+    const orden = getState().ordenes[0]
+
+    const html = renderToStaticMarkup(
+      <PaymentSimulation orden={orden} onConfirm={() => {}} onCancel={() => {}} />,
+    ).replace(/\u00a0/g, ' ')
+
+    expect(html).toContain('Café chico')
+    expect(html).not.toContain('Cortado')
   })
 })
