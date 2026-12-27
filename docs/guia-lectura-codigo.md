@@ -351,6 +351,8 @@ Ejemplo completo de componente que usa el store:
 
 ### 15. `src/components/consumer/ConsumerApp.jsx` — el orquestador del consumidor
 
+**Botón flotante de celular:** en pantallas chicas el carrito queda debajo del catálogo, así que mientras hay productos sin enviar se muestra un botón fijo abajo (`.floating-cart`) con "Enviar pedido" y el total. Al tocarlo, `handleScrollToCart` hace `cartRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })` sobre el `<aside>` del carrito (el `ref` viaja como prop a `Cart`). En escritorio el botón está oculto por CSS (`display: none`) y el carrito se ve al costado.
+
 Es el componente que une la mesa con todos los demás. Distingue dos tipos de estado:
 
 - **Persistido (store):** `const state = useStore()` lee las órdenes; `getActiveOrderForTable(state.ordenes, mesa.id)` obtiene la orden abierta de la mesa (o `null`). `cuentaPedida` se deriva de esa orden.

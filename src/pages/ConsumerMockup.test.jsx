@@ -68,6 +68,8 @@ describe('ConsumerMockup', () => {
     expect(html).toContain('Tu pedido')
     expect(html).toContain('Todavía no elegiste productos')
     expect(html).toContain('mesa libre')
+    // Sin productos en el carrito no aparece el botón flotante de celular.
+    expect(html).not.toContain('floating-cart')
   })
 
   it('con una orden abierta muestra la cuenta, los pendientes y el total', () => {

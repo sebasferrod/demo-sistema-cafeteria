@@ -12,7 +12,7 @@
  *   - <Cart />               el carrito y el botón "Enviar pedido".
  *   - <PaymentSimulation />  modal de pago simulado.
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../lib/format.js'
 import {
@@ -44,6 +44,10 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
   const [cart, setCart] = useState({})
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [ultimaOrdenPagada, setUltimaOrdenPagada] = useState(null)
+
+  // Referencia a la sección del carrito: el botón flotante de celular lleva
+  // hasta ahí con scroll suave (ver ".floating-cart" en styles/consumer.css).
+  const cartRef = useRef(null)
 
   const categorias = getCategorias()
   const productos = getProductos()
@@ -98,6 +102,11 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
       cartItems.map(({ producto, cantidad }) => ({ productoId: producto.id, cantidad })),
     )
     if (enviado) setCart({})
+  }
+
+  /** Lleva al carrito con scroll suave (botón flotante de celular). */
+  function handleScrollToCart() {
+    cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   /** Confirma el pago simulado: cierra la orden y libera la mesa. */
@@ -156,6 +165,7 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
         />
 
         <Cart
+          ref={cartRef}
           items={cartItems}
           total={cartTotal}
           onAdd={addToCart}
@@ -164,6 +174,16 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
           disabled={cuentaPedida}
         />
       </div>
+
+      {/* En celular el carrito queda debajo del catálogo: este botón flotante
+          lleva hasta la sección del carrito. En escritorio está oculto por CSS
+          (ahí el carrito ya se ve al costado). */}
+      {cartItems.length > 0 && !cuentaPedida && (
+        <button type="button" className="floating-cart" onClick={handleScrollToCart}>
+          <span>Enviar pedido</span>
+          <span className="floating-cart__total">{formatPrice(cartTotal)}</span>
+        </button>
+      )}
 
       {paymentOpen && orden && (
         <PaymentSimulation

@@ -363,13 +363,58 @@
   flex-wrap: wrap;
 }
 
-/* ---------- 10. Responsive ---------- */
+/* ---------- 10. Botón flotante del carrito ----------
+   Solo se muestra en celular (ver media query al final): en escritorio el
+   carrito ya está visible al costado y no hace falta el atajo. */
+.floating-cart {
+  display: none;
+}
+
+/* ---------- 11. Responsive ---------- */
 @media (max-width: 860px) {
   .consumer-layout {
     grid-template-columns: 1fr;
   }
 
+  /* En una columna el carrito queda debajo del catálogo: el botón flotante
+     hace scroll hasta esta sección y el margen evita que el menú superior
+     la tape al llegar. */
   .cart {
     position: static;
+    scroll-margin-top: 5rem;
+  }
+
+  /* Espacio al final para que el botón flotante no tape el último botón */
+  .consumer {
+    padding-bottom: 4.5rem;
+  }
+
+  .floating-cart {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1.25rem;
+    font: inherit;
+    font-weight: 700;
+    color: var(--color-sobre-acento);
+    background: var(--color-acento);
+    border: 0;
+    border-radius: 999px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+  }
+
+  .floating-cart:active {
+    transform: translateY(1px);
+  }
+
+  .floating-cart__total {
+    font-variant-numeric: tabular-nums;
   }
 }

@@ -4,14 +4,19 @@
  * Muestra lo que el cliente fue eligiendo y todavía no mandó a la cocina.
  * El botón "Enviar pedido" dispara `onSend`, que en ConsumerApp llama a
  * `sendOrder` del store. Si la cuenta ya fue pedida, todo queda deshabilitado.
+ *
+ * Recibe `ref` para que ConsumerApp pueda scrollear hasta esta sección desde
+ * el botón flotante que se muestra en celular.
  */
 import { formatPrice } from '../../lib/format.js'
 
-export default function Cart({ items, total, onAdd, onRemove, onSend, disabled }) {
+// En React 19 `ref` viaja como una prop normal: ConsumerApp la ata a este
+// <aside> para que el botón flotante de celular pueda hacer scroll hasta acá.
+export default function Cart({ ref, items, total, onAdd, onRemove, onSend, disabled }) {
   const vacio = items.length === 0
 
   return (
-    <aside className="cart" aria-label="Tu pedido">
+    <aside ref={ref} className="cart" aria-label="Tu pedido">
       <h2>Tu pedido</h2>
 
       {vacio ? (
