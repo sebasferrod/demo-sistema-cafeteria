@@ -111,7 +111,7 @@ export default function AdminMockup() {
     <div className="admin">
       <header className="admin-header">
         <div>
-          <p className="eyebrow">Cliente administrador</p>
+          <p className="eyebrow">Administrador</p>
           <h1>Mostrador del local</h1>
           <p className="admin-header__meta">
             {state.salon.nombre} · {cuentasAbiertas}{' '}

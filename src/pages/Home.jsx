@@ -20,7 +20,7 @@ const MOCKUPS = [
   {
     to: '/consumidor',
     icon: '📱',
-    title: 'Cliente consumidor',
+    title: 'Consumidor',
     text: 'Lo que ve el cliente al escanear el QR de su mesa: menú, selección de productos, envío del pedido y solicitud de la cuenta.',
     ready: true,
     status: 'Disponible',
@@ -28,7 +28,7 @@ const MOCKUPS = [
   {
     to: '/administrador',
     icon: '🧑‍🍳',
-    title: 'Cliente administrador',
+    title: 'Administrador',
     text: 'El mapa de mesas con sus estados, la cola de pedidos ordenada por antigüedad y el detalle de cada orden.',
     ready: true,
     status: 'Disponible',

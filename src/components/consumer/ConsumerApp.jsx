@@ -123,7 +123,7 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
     <div className="consumer">
       <header className="consumer-header">
         <div>
-          <p className="eyebrow">Cliente consumidor</p>
+          <p className="eyebrow">Consumidor</p>
           <h1>Mesa {mesa.numero}</h1>
           <p className="consumer-header__meta">
             {mesa.sillas} sillas ·{' '}

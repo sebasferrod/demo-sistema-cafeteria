@@ -14,7 +14,7 @@ export default function TablePicker({ mesas, onSelect }) {
           📱
         </span>
         <div>
-          <p className="eyebrow">Cliente consumidor</p>
+          <p className="eyebrow">Consumidor</p>
           <h1>¿En qué mesa estás?</h1>
         </div>
       </header>

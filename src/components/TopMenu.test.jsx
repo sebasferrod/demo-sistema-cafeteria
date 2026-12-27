@@ -46,17 +46,16 @@ describe('TopMenu', () => {
   it('muestra los enlaces a las dos maquetas y el botón para pasar a modo oscuro', () => {
     const html = render()
 
-    expect(html).toContain('Cliente consumidor')
-    expect(html).toContain('Cliente administrador')
+    // Las etiquetas son cortas en todos los anchos.
+    expect(html).toContain('>Consumidor<')
+    expect(html).toContain('>Administrador<')
+    expect(html).not.toContain('Cliente consumidor')
+    expect(html).not.toContain('Cliente administrador')
     expect(html).toContain('Cambiar a modo oscuro')
     expect(html).toContain('🌙')
     // Arranca visible (la ocultación al bajar la maneja el efecto de scroll).
     expect(html).toContain('top-menu')
     expect(html).not.toContain('top-menu--hidden')
-    // Etiquetas cortas para celular y largas para escritorio (las alterna el CSS).
-    expect(html).toContain('nav-link__label--short')
-    expect(html).toContain('>Consumidor<')
-    expect(html).toContain('>Administrador<')
     // Marca: nombre completo en escritorio y "Cafetería" en celular.
     expect(html).toContain('Sistema de Cafetería')
     expect(html).toContain('brand__name--short')

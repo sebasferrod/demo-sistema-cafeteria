@@ -280,11 +280,6 @@ code {
   color: var(--color-fondo);
 }
 
-/* En escritorio se ve la etiqueta larga; la corta aparece en celular (abajo) */
-.nav-link__label--short {
-  display: none;
-}
-
 /* Botón de cambio de tema del menú superior */
 .theme-toggle {
   display: inline-flex;
@@ -596,9 +591,10 @@ code {
   }
 
   /* En celular la barra se compacta: marca "Cafetería" (sin el nombre largo
-     ni el badge "maqueta"), etiquetas cortas en los enlaces y paddings más
-     chicos. Con flex-wrap: wrap entra en una línea desde 360 px y, en
-     pantallas muy chicas (320 px), la navegación pasa a una segunda línea. */
+     ni el badge "maqueta"), etiquetas "Consumidor"/"Administrador" ya cortas
+     y paddings más chicos. Con flex-wrap: wrap entra en una línea desde
+     360 px y, en pantallas muy chicas (320 px), la navegación pasa a una
+     segunda línea. */
   .top-menu__inner {
     padding: 0.5rem 0.75rem;
     gap: 0.4rem;
@@ -631,14 +627,6 @@ code {
     padding: 0.4rem 0.55rem;
     font-size: 0.8rem;
     white-space: nowrap;
-  }
-
-  .nav-link__label--long {
-    display: none;
-  }
-
-  .nav-link__label--short {
-    display: inline;
   }
 
   .theme-toggle {
