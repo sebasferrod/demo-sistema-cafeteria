@@ -50,14 +50,14 @@
 }
 
 .banner--ok {
-  background: #e6f4ea;
-  border: 1px solid #bfe3cc;
-  color: #1e6b3a;
+  background: var(--color-exito-fondo);
+  border: 1px solid var(--color-exito-borde);
+  color: var(--color-exito-texto);
 }
 
 .banner--info {
   background: var(--color-acento-suave);
-  border: 1px solid #ecd3c0;
+  border: 1px solid var(--color-info-borde);
   color: var(--color-tinta);
 }
 
@@ -151,7 +151,7 @@
 .tab--active:hover {
   background: var(--color-tinta);
   border-color: var(--color-tinta);
-  color: #fff;
+  color: var(--color-fondo);
 }
 
 .catalog__blocked {
@@ -312,7 +312,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(43, 33, 24, 0.55);
+  background: var(--color-superposicion);
 }
 
 .modal {

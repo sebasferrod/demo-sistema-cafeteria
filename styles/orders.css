@@ -40,28 +40,28 @@
 }
 
 .estado-badge--pendiente {
-  background: #fde8e8;
-  color: #b42318;
+  background: var(--color-error-fondo);
+  color: var(--color-error-texto);
 }
 
 .estado-badge--en_preparacion {
-  background: #fbe7f7;
-  color: var(--color-mesa-preparacion);
+  background: var(--color-preparacion-fondo);
+  color: var(--color-preparacion-texto);
 }
 
 .estado-badge--despachada {
-  background: #e0f4f7;
-  color: var(--color-mesa-despachada);
+  background: var(--color-despachada-fondo);
+  color: var(--color-despachada-texto);
 }
 
 .estado-badge--cuenta_solicitada {
-  background: #fff3d6;
-  color: #8a5a00;
+  background: var(--color-aviso-fondo);
+  color: var(--color-aviso-texto);
 }
 
 .estado-badge--cerrada {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-neutro-fondo);
+  color: var(--color-neutro-texto);
 }
 
 .order-group h3 {

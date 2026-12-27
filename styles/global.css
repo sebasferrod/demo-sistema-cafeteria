@@ -19,21 +19,93 @@
   --color-tinta: #2b2118;
   --color-tinta-suave: #6b5d50;
   --color-borde: #e6dccf;
-  --color-acento: #b4532a;
+  --color-acento: #9a4423;
   --color-acento-suave: #f3e3d7;
 
-  /* Colores de estado de mesa (los va a usar el cliente administrador) */
-  --color-mesa-libre: #2e9e5b;        /* verde: mesa libre */
-  --color-mesa-pendiente: #d64545;    /* rojo: pedido sin atender */
-  --color-mesa-preparacion: #c026a8;  /* magenta: pedido en preparación */
-  --color-mesa-despachada: #1aa3b8;   /* cian: pedido despachado */
-  --color-mesa-cuenta: #c98a00;       /* ámbar: cuenta solicitada (lista para cobro) */
+  /* Colores de estado de mesa (los usa el mapa del administrador).
+     Son tonos oscuros a propósito: el texto blanco de cada mesa
+     tiene que tener contraste suficiente (>= 4.5:1). */
+  --color-mesa-libre: #1f7d47;        /* verde: mesa libre */
+  --color-mesa-pendiente: #bf3131;    /* rojo: pedido sin atender */
+  --color-mesa-preparacion: #a51e8e;  /* magenta: pedido en preparación */
+  --color-mesa-despachada: #127081;   /* cian: pedido despachado */
+  --color-mesa-cuenta: #936300;       /* ámbar: cuenta solicitada (lista para cobro) */
+
+  /* Colores semánticos: avisos, badges y estados derivados */
+  --color-exito-fondo: #e6f4ea;
+  --color-exito-borde: #bfe3cc;
+  --color-exito-texto: #1e6b3a;
+  --color-error-fondo: #fde8e8;
+  --color-error-texto: #b42318;
+  --color-aviso-fondo: #fff3d6;
+  --color-aviso-texto: #8a5a00;
+  --color-neutro-fondo: #e9ecef;
+  --color-neutro-texto: #495057;
+  --color-preparacion-fondo: #fbe7f7;
+  --color-preparacion-texto: #a0208c;
+  --color-despachada-fondo: #e0f4f7;
+  --color-despachada-texto: #0e6e7e;
+  --color-info-borde: #ecd3c0;
+
+  /* Superficies translúcidas y textos sobre color */
+  --color-menu-fondo: rgba(250, 246, 240, 0.92);
+  --color-superposicion: rgba(43, 33, 24, 0.55);
+  --color-superposicion-fuerte: rgba(43, 33, 24, 0.6);
+  --color-sobre-acento: #ffffff;
+  --color-sobre-color: #ffffff;
+  --color-acento-hover: #833a1d;
 
   /* Radios, sombras y medidas reutilizables */
   --radio: 18px;
   --radio-chico: 10px;
   --sombra-suave: 0 6px 20px rgba(43, 33, 24, 0.07);
   --ancho-contenido: 1080px;
+}
+
+/* ---------- Tema oscuro ----------
+   Se activa poniendo data-theme="oscuro" en <html> (lo hace src/lib/theme.js).
+   El valor tiene que coincidir con THEME_OSCURO: hay un test que lo verifica.
+   Solo cambian las variables: los componentes no saben en qué tema están. */
+:root[data-theme='oscuro'] {
+  color-scheme: dark;
+
+  --color-fondo: #17130f;
+  --color-superficie: #221c16;
+  --color-tinta: #f2e9df;
+  --color-tinta-suave: #b5a695;
+  --color-borde: #3a3028;
+  --color-acento: #e08a5a;
+  --color-acento-suave: #3a2a20;
+  --color-acento-hover: #c97a4d;
+
+  /* Los colores de estado de mesa son los mismos en ambos temas:
+     están elegidos para que el texto blanco se lea bien sobre ellos. */
+  --color-mesa-libre: #1f7d47;
+  --color-mesa-pendiente: #bf3131;
+  --color-mesa-preparacion: #a51e8e;
+  --color-mesa-despachada: #127081;
+  --color-mesa-cuenta: #936300;
+
+  --color-exito-fondo: #16301f;
+  --color-exito-borde: #2a5136;
+  --color-exito-texto: #7fd19b;
+  --color-error-fondo: #3a1c1c;
+  --color-error-texto: #f1948a;
+  --color-aviso-fondo: #3a2f14;
+  --color-aviso-texto: #e0b75a;
+  --color-neutro-fondo: #2e2a26;
+  --color-neutro-texto: #c7bcae;
+  --color-preparacion-fondo: #371d33;
+  --color-preparacion-texto: #f08fe4;
+  --color-despachada-fondo: #12313a;
+  --color-despachada-texto: #6fd0e0;
+  --color-info-borde: #4a3526;
+
+  --color-menu-fondo: rgba(23, 19, 15, 0.92);
+  --color-superposicion: rgba(0, 0, 0, 0.6);
+  --color-superposicion-fuerte: rgba(0, 0, 0, 0.68);
+  --color-sobre-acento: #1a120c;
+  --color-sobre-color: #ffffff;
 }
 
 /* ---------- 2. Reset mínimo ---------- */
@@ -126,7 +198,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(250, 246, 240, 0.92);
+  background: var(--color-menu-fondo);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--color-borde);
 }
@@ -189,7 +261,29 @@ code {
 .nav-link--active,
 .nav-link--active:hover {
   background: var(--color-tinta);
-  color: #fff;
+  color: var(--color-fondo);
+}
+
+/* Botón de cambio de tema del menú superior */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--color-tinta);
+  background: transparent;
+  border: 1px solid var(--color-borde);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--color-acento-suave);
+  border-color: var(--color-acento);
 }
 
 /* ---------- 5. Portada ---------- */
@@ -266,8 +360,8 @@ code {
 
 /* Variante del tag para maquetas ya disponibles */
 .tag--ready {
-  background: #e6f4ea;
-  color: #1e6b3a;
+  background: var(--color-exito-fondo);
+  color: var(--color-exito-texto);
 }
 
 /* Panel de estado de la maqueta */
@@ -334,11 +428,11 @@ code {
 /* Variantes de botón compartidas por los dos clientes (consumidor y administrador) */
 .button--primary {
   background: var(--color-acento);
-  color: #fff;
+  color: var(--color-sobre-acento);
 }
 
 .button--primary:hover:not(:disabled) {
-  background: #9a4423;
+  background: var(--color-acento-hover);
 }
 
 .button--sm {

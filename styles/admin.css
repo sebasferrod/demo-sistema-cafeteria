@@ -214,7 +214,7 @@
   padding: 0.9rem 0.6rem;
   border: 0;
   border-radius: var(--radio);
-  color: #fff;
+  color: var(--color-sobre-color);
   font: inherit;
   text-align: center;
   cursor: pointer;
@@ -258,7 +258,7 @@
   justify-content: center;
   padding: 2rem 1rem;
   overflow-y: auto;
-  background: rgba(43, 33, 24, 0.6);
+  background: var(--color-superposicion-fuerte);
 }
 
 .order-panel {
@@ -374,7 +374,7 @@
 
 .charge__error {
   font-size: 0.85rem;
-  color: #b42318;
+  color: var(--color-error-texto);
 }
 
 /* ---------- 5b. Extras del administrador ---------- */
