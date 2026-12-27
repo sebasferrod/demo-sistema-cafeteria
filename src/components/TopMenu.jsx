@@ -63,12 +63,13 @@ export default function TopMenu() {
     <header className={visible ? 'top-menu' : 'top-menu top-menu--hidden'}>
       <div className="top-menu__inner">
         {/* Marca: siempre vuelve a la portada. */}
-        <Link to="/" className="brand">
+        <Link to="/" className="brand" aria-label="Sistema de Cafetería — inicio">
           <span className="brand__icon" aria-hidden="true">
             ☕
           </span>
-          {/* Nombre y badge completos en escritorio; en celular queda solo el ícono */}
-          <span className="brand__name">Sistema de Cafetería</span>
+          {/* Escritorio: nombre completo + badge. Celular: solo "Cafetería". */}
+          <span className="brand__name brand__name--long">Sistema de Cafetería</span>
+          <span className="brand__name brand__name--short">Cafetería</span>
           <span className="brand__badge">maqueta</span>
         </Link>
 

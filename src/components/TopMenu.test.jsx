@@ -57,6 +57,10 @@ describe('TopMenu', () => {
     expect(html).toContain('nav-link__label--short')
     expect(html).toContain('>Consumidor<')
     expect(html).toContain('>Administrador<')
+    // Marca: nombre completo en escritorio y "Cafetería" en celular.
+    expect(html).toContain('Sistema de Cafetería')
+    expect(html).toContain('brand__name--short')
+    expect(html).toContain('>Cafetería<')
   })
 
   it('con el tema oscuro guardado el botón ofrece volver al modo claro', () => {
