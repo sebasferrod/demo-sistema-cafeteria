@@ -96,6 +96,7 @@ Es una lista declarativa de rutas. La ruta padre `<Route element={<Layout />}>` 
 - `TopMenu` tiene los enlaces. Usa `<NavLink>` en vez de `<Link>` porque `NavLink` agrega la clase `nav-link--active` cuando la ruta coincide; por eso el botón activo se pinta oscuro (ver `global.css`).
 - **Props:** `NAV_LINKS` es una constante local; si se agrega un enlace, se edita ahí.
 - También tiene el **botón de tema** (`.theme-toggle`): usa el hook `useTheme()` (ver capítulo 26) para alternar claro/oscuro; muestra 🌙 en modo claro y ☀️ en modo oscuro, con `aria-label` y `title` que describen la acción.
+- **Se oculta al bajar**: un `useEffect` escucha el evento `scroll` y le pregunta a `decisionMenu(actualY, ultimoY)` (en `src/lib/scroll.js`, lógica pura testeada en `scroll.test.js`) si hay que mostrar, ocultar o no cambiar nada. Cerca del tope (menos de 80 px) siempre se muestra; al bajar más de 6 px agrega la clase `top-menu--hidden` (que la corre hacia arriba con `translateY(-100%)` y transición de 0,2 s); al subir la vuelve a mostrar. Si el foco de teclado entra a un enlace, `:focus-within` la muestra igual.
 
 ### 5. Los estilos: `global.css`, `orders.css`, `consumer.css` y `admin.css`
 

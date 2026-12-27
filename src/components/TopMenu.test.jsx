@@ -50,6 +50,9 @@ describe('TopMenu', () => {
     expect(html).toContain('Cliente administrador')
     expect(html).toContain('Cambiar a modo oscuro')
     expect(html).toContain('🌙')
+    // Arranca visible (la ocultación al bajar la maneja el efecto de scroll).
+    expect(html).toContain('top-menu')
+    expect(html).not.toContain('top-menu--hidden')
   })
 
   it('con el tema oscuro guardado el botón ofrece volver al modo claro', () => {

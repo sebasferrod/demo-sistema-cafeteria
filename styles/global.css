@@ -201,6 +201,17 @@ code {
   background: var(--color-menu-fondo);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--color-borde);
+  transition: transform 0.2s ease;
+}
+
+/* La barra se esconde al bajar (lo decide TopMenu.jsx con src/lib/scroll.js) */
+.top-menu--hidden {
+  transform: translateY(-100%);
+}
+
+/* Si el teclado llega a un enlace de la barra oculta, vuelve a mostrarse */
+.top-menu--hidden:focus-within {
+  transform: translateY(0);
 }
 
 .top-menu__inner {

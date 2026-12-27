@@ -5,8 +5,13 @@
  * (cliente consumidor y cliente administrador). Los enlaces usan <NavLink>,
  * que agrega la clase `nav-link--active` a la opción que corresponde a la
  * ruta actual, para resaltar dónde está el visitante.
+ *
+ * Además contiene el botón de tema y el comportamiento de ocultarse al bajar
+ * (la clase `top-menu--hidden` corre la barra hacia arriba con CSS).
  */
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import { decisionMenu } from '../lib/scroll.js'
 import { THEME_OSCURO } from '../lib/theme.js'
 import { useTheme } from '../lib/useTheme.js'
 
@@ -27,8 +32,30 @@ export default function TopMenu() {
   const esOscuro = theme === THEME_OSCURO
   const etiquetaTema = esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
 
+  // Al bajar, la barra se esconde para no tapar el contenido (en celular, la
+  // sección del pedido); al subir vuelve. La decisión vive en src/lib/scroll.js.
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    let ultimoY = window.scrollY
+
+    function handleScroll() {
+      const actualY = window.scrollY
+      const decision = decisionMenu(actualY, ultimoY)
+
+      if (decision === 'mostrar') setVisible(true)
+      else if (decision === 'ocultar') setVisible(false)
+
+      ultimoY = actualY
+    }
+
+    // passive: true avisa al navegador que el listener no frena el scroll.
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
   return (
-    <header className="top-menu">
+    <header className={visible ? 'top-menu' : 'top-menu top-menu--hidden'}>
       <div className="top-menu__inner">
         {/* Marca: siempre vuelve a la portada. */}
         <Link to="/" className="brand">
