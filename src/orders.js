@@ -37,6 +37,8 @@ export const ORDEN_EN_PREPARACION = 'en_preparacion'
 export const ORDEN_DESPACHADA = 'despachada'
 export const ORDEN_CUENTA_SOLICITADA = 'cuenta_solicitada'
 export const ORDEN_CERRADA = 'cerrada'
+// La orden se canceló antes de que empezara la preparación: no se cobra.
+export const ORDEN_CANCELADA = 'cancelada'
 
 /**
  * Estados posibles de una mesa en el mapa del administrador.
@@ -141,6 +143,7 @@ export function getDispatchedTotal(orden) {
  * El orden de las comprobaciones es la prioridad (ver comentario del archivo).
  */
 export function getOrderState(orden) {
+  if (orden.canceladaEn) return ORDEN_CANCELADA
   if (orden.cerradaEn) return ORDEN_CERRADA
   if (orden.cuentaSolicitada) return ORDEN_CUENTA_SOLICITADA
 
@@ -176,6 +179,31 @@ export function isPedidoCancelable(pedido) {
     pedido.estado === PEDIDO_PENDIENTE ||
     pedido.estado === PEDIDO_EN_PREPARACION
   )
+}
+
+/**
+ * ¿Ya hay consumo iniciado en la orden?
+ * Es true si al menos un pedido está en preparación o despachado. Mientras
+ * sea false (todo pendiente o cancelado) no se puede pedir la cuenta ni
+ * pagar: lo único que tiene sentido es cancelar el pedido, sin cobro.
+ */
+export function hasStartedItems(orden) {
+  return orden.pedidos.some(
+    (pedido) =>
+      pedido.estado === PEDIDO_EN_PREPARACION ||
+      pedido.estado === PEDIDO_DESPACHADO,
+  )
+}
+
+/**
+ * La orden completa se puede cancelar antes de que empiece la preparación:
+ * tiene que haber al menos un pedido pendiente y ninguno en preparación o
+ * despachado; la orden no puede estar cerrada ni con la cuenta pedida.
+ */
+export function isOrderCancelable(orden) {
+  if (orden.cerradaEn || orden.cuentaSolicitada) return false
+  if (!orden.pedidos.some((pedido) => pedido.estado === PEDIDO_PENDIENTE)) return false
+  return !hasStartedItems(orden)
 }
 
 /** Una orden se puede modificar solo si está abierta y todavía no se pidió la cuenta. */

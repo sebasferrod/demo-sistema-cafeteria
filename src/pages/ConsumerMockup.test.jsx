@@ -13,6 +13,7 @@ import PaymentSimulation from '../components/consumer/PaymentSimulation.jsx'
 import {
   cancelOrderItem,
   getState,
+  prepareOrderItems,
   requestBill,
   resetState,
   sendOrder,
@@ -80,12 +81,32 @@ describe('ConsumerMockup', () => {
     expect(html).toContain('Cuenta N° 1')
     expect(html).toContain('Pendientes')
     expect(html).toContain('2 × Café chico')
+  })
+
+  it('sin consumo iniciado solo ofrece Cancelar pedido (no cobra ni pide cuenta)', () => {
+    sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 2 }])
+
+    const html = render('/consumidor?mesa=2')
+
+    expect(html).toContain('Cancelar pedido')
+    expect(html).not.toContain('Pedir la cuenta')
+    expect(html).not.toContain('Pagar con Mercado Pago (simulado)')
+  })
+
+  it('con un pedido en preparación ya ofrece pedir la cuenta y pagar', () => {
+    sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    prepareOrderItems('orden-1')
+
+    const html = render('/consumidor?mesa=2')
+
     expect(html).toContain('Pedir la cuenta')
     expect(html).toContain('Pagar con Mercado Pago (simulado)')
+    expect(html).not.toContain('Cancelar pedido')
   })
 
   it('con la cuenta pedida avisa que no se pueden agregar más productos', () => {
     sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    prepareOrderItems('orden-1')
     requestBill('orden-1')
 
     const html = render('/consumidor?mesa=2')

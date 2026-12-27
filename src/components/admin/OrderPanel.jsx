@@ -44,6 +44,7 @@ const ESTADO_LABELS = {
   despachada: 'Despachada',
   cuenta_solicitada: 'Cuenta solicitada',
   cerrada: 'Cerrada',
+  cancelada: 'Cancelada',
 }
 
 export default function OrderPanel({

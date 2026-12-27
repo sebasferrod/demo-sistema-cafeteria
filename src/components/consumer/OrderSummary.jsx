@@ -5,8 +5,13 @@
  * los controles para editar cantidad o quitar el pedido (la regla de
  * editabilidad la decide `isPedidoEditable` en src/orders.js).
  *
- * También tiene las acciones del cliente: "Pedir la cuenta" y el pago
- * simulado con Mercado Pago.
+ * Acciones del cliente:
+ *   - Mientras nada empezó a prepararse (todos los pedidos pendientes) solo
+ *     se ofrece "Cancelar pedido": se cancela sin cobrar porque no se consumió
+ *     nada (`isOrderCancelable`).
+ *   - Cuando hay al menos un pedido en preparación o despachado
+ *     (`hasStartedItems`) aparecen "Pedir la cuenta" y el pago simulado con
+ *     Mercado Pago.
  */
 import { formatPrice } from '../../lib/format.js'
 import {
@@ -15,6 +20,8 @@ import {
   PEDIDO_PENDIENTE,
   getOrderState,
   getOrderTotal,
+  hasStartedItems,
+  isOrderCancelable,
   isPedidoEditable,
 } from '../../orders.js'
 
@@ -44,17 +51,22 @@ const ESTADO_LABELS = {
   despachada: 'Despachada',
   cuenta_solicitada: 'Cuenta solicitada',
   cerrada: 'Cerrada',
+  cancelada: 'Cancelada',
 }
 
 export default function OrderSummary({
   orden,
   onRequestBill,
   onPay,
+  onCancelOrder,
   onRemoveItem,
   onChangeQuantity,
 }) {
   const estado = getOrderState(orden)
   const total = getOrderTotal(orden)
+  // ¿Ya se consumió algo? Si no, no se puede pedir la cuenta ni pagar.
+  const consumoIniciado = hasStartedItems(orden)
+  const puedeCancelar = isOrderCancelable(orden)
 
   return (
     <section className="order-card" aria-label="Cuenta de la mesa">
@@ -136,23 +148,35 @@ export default function OrderSummary({
         <strong>{formatPrice(total)}</strong>
       </div>
 
-      {orden.cuentaSolicitada ? (
-        <div className="banner banner--info" role="status">
-          Pediste la cuenta. El mozo se acerca a cobrar o podés pagar desde el celular.
-        </div>
-      ) : (
-        <div className="order-card__actions">
-          <button type="button" className="button button--ghost" onClick={onRequestBill}>
-            Pedir la cuenta
-          </button>
-        </div>
-      )}
+      {consumoIniciado ? (
+        <>
+          {orden.cuentaSolicitada ? (
+            <div className="banner banner--info" role="status">
+              Pediste la cuenta. El mozo se acerca a cobrar o podés pagar desde el celular.
+            </div>
+          ) : (
+            <div className="order-card__actions">
+              <button type="button" className="button button--ghost" onClick={onRequestBill}>
+                Pedir la cuenta
+              </button>
+            </div>
+          )}
 
-      <div className="order-card__actions">
-        <button type="button" className="button button--primary" onClick={onPay}>
-          Pagar con Mercado Pago (simulado)
-        </button>
-      </div>
+          <div className="order-card__actions">
+            <button type="button" className="button button--primary" onClick={onPay}>
+              Pagar con Mercado Pago (simulado)
+            </button>
+          </div>
+        </>
+      ) : (
+        puedeCancelar && (
+          <div className="order-card__actions">
+            <button type="button" className="button button--ghost" onClick={onCancelOrder}>
+              Cancelar pedido
+            </button>
+          </div>
+        )
+      )}
     </section>
   )
 }

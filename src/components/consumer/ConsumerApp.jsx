@@ -23,6 +23,7 @@ import {
   getProductos,
 } from '../../orders.js'
 import {
+  cancelOrder,
   payOrder,
   removeOrderItem,
   requestBill,
@@ -44,6 +45,7 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
   const [cart, setCart] = useState({})
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [ultimaOrdenPagada, setUltimaOrdenPagada] = useState(null)
+  const [ultimaOrdenCancelada, setUltimaOrdenCancelada] = useState(null)
 
   // Referencia a la sección del carrito: el botón flotante de celular lleva
   // hasta ahí con scroll suave (ver ".floating-cart" en styles/consumer.css).
@@ -109,6 +111,21 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
     cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  /**
+   * Cancela la orden completa antes de que empiece la preparación.
+   * No se cobra nada: la orden se descarta y la mesa queda libre.
+   */
+  function handleCancelOrder() {
+    if (!orden) return
+
+    const confirmado = window.confirm('¿Cancelar el pedido? No se cobrará nada.')
+    if (!confirmado) return
+
+    cancelOrder(orden.id)
+    setUltimaOrdenCancelada(orden.numero)
+    setCart({})
+  }
+
   /** Confirma el pago simulado: cierra la orden y libera la mesa. */
   function handlePay() {
     if (!orden) return
@@ -142,11 +159,18 @@ export default function ConsumerApp({ mesa, onChangeTable }) {
         </div>
       )}
 
+      {ultimaOrdenCancelada && (
+        <div className="banner banner--info" role="status">
+          Cancelaste el pedido de la orden N° {ultimaOrdenCancelada}. No se cobró nada.
+        </div>
+      )}
+
       {orden && (
         <OrderSummary
           orden={orden}
           onRequestBill={() => requestBill(orden.id)}
           onPay={() => setPaymentOpen(true)}
+          onCancelOrder={handleCancelOrder}
           onRemoveItem={(pedidoId) => removeOrderItem(orden.id, pedidoId)}
           onChangeQuantity={(pedidoId, cantidad) =>
             updateOrderItemQuantity(orden.id, pedidoId, cantidad)

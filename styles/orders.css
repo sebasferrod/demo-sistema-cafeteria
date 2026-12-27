@@ -59,7 +59,8 @@
   color: var(--color-aviso-texto);
 }
 
-.estado-badge--cerrada {
+.estado-badge--cerrada,
+.estado-badge--cancelada {
   background: var(--color-neutro-fondo);
   color: var(--color-neutro-texto);
 }

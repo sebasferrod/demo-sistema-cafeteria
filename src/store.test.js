@@ -6,7 +6,7 @@
  * para arrancar siempre desde cero.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getOrderTotal } from './orders.js'
+import { getActiveOrderForTable, getOrderTotal } from './orders.js'
 
 /** localStorage falso: guarda pares clave/valor en un Map. */
 function createMemoryStorage() {
@@ -184,6 +184,7 @@ describe('acciones de órdenes', () => {
   it('sendOrder no agrega pedidos si la cuenta ya fue solicitada', async () => {
     store = await loadStore()
     store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.prepareOrderItems('orden-1')
     store.requestBill('orden-1')
 
     store.sendOrder('mesa-2', [{ productoId: 'medialuna-manteca', cantidad: 1 }])
@@ -256,6 +257,7 @@ describe('acciones de órdenes', () => {
   it('requestBill marca la cuenta como solicitada', async () => {
     store = await loadStore()
     store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.prepareOrderItems('orden-1')
 
     store.requestBill('orden-1')
 
@@ -267,6 +269,7 @@ describe('acciones de órdenes', () => {
   it('payOrder cierra la orden y después se puede abrir una nueva en la misma mesa', async () => {
     store = await loadStore()
     store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.prepareOrderItems('orden-1')
 
     store.payOrder('orden-1')
 
@@ -277,6 +280,69 @@ describe('acciones de órdenes', () => {
     const state = store.getState()
     expect(state.ordenes).toHaveLength(2)
     expect(state.ordenes[1]).toMatchObject({ id: 'orden-2', numero: 2, cerradaEn: null })
+  })
+})
+
+describe('cancelar pedido sin consumo', () => {
+  it('cancelOrder cancela una orden sin consumo, libera la mesa y no registra cobro', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.cancelOrder('orden-1')
+
+    const state = store.getState()
+    const orden = state.ordenes[0]
+    expect(typeof orden.canceladaEn).toBe('number')
+    expect(orden.cobro).toBeUndefined()
+    expect(getActiveOrderForTable(state.ordenes, 'mesa-2')).toBeNull()
+  })
+
+  it('cancelOrder libera las mesas esclavas de la orden', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-1', [{ productoId: 'cafe-chico', cantidad: 1 }])
+    store.setSlaveTables('mesa-1', ['mesa-2'])
+
+    store.cancelOrder('orden-1')
+
+    expect(store.getState().mesas.find((mesa) => mesa.id === 'mesa-2').esclavaDe).toBeNull()
+  })
+
+  it('cancelOrder ignora la orden si algún pedido ya se está preparando o se despachó', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 1 },
+      { productoId: 'medialuna-manteca', cantidad: 1 },
+    ])
+    store.prepareOrderItems('orden-1', ['orden-1-p1'])
+
+    store.cancelOrder('orden-1')
+
+    expect(store.getState().ordenes[0].canceladaEn).toBeUndefined()
+  })
+
+  it('requestBill y payOrder ignoran la orden si no hay consumo iniciado', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [{ productoId: 'cafe-chico', cantidad: 1 }])
+
+    store.requestBill('orden-1')
+    store.payOrder('orden-1')
+
+    const orden = store.getState().ordenes[0]
+    expect(orden.cuentaSolicitada).toBe(false)
+    expect(orden.cerradaEn).toBeNull()
+  })
+
+  it('requestBill funciona cuando hay al menos un pedido en preparación', async () => {
+    store = await loadStore()
+    store.sendOrder('mesa-2', [
+      { productoId: 'cafe-chico', cantidad: 1 },
+      { productoId: 'cortado', cantidad: 1 },
+    ])
+    store.prepareOrderItems('orden-1', ['orden-1-p1'])
+
+    store.requestBill('orden-1')
+
+    expect(store.getState().ordenes[0].cuentaSolicitada).toBe(true)
   })
 })
 

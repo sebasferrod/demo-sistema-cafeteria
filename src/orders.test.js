@@ -11,6 +11,7 @@ import {
   MESA_EN_PREPARACION,
   MESA_LIBRE,
   MESA_PENDIENTE,
+  ORDEN_CANCELADA,
   PEDIDO_CANCELADO,
   PEDIDO_DESPACHADO,
   PEDIDO_EN_PREPARACION,
@@ -25,6 +26,8 @@ import {
   getProducto,
   getSlaveTables,
   getTableState,
+  hasStartedItems,
+  isOrderCancelable,
   isOrderEditable,
   isPedidoCancelable,
   isPedidoEditable,
@@ -311,6 +314,56 @@ describe('pedidos cancelados', () => {
     expect(isPedidoCancelable({ estado: PEDIDO_EN_PREPARACION })).toBe(true)
     expect(isPedidoCancelable({ estado: PEDIDO_DESPACHADO })).toBe(false)
     expect(isPedidoCancelable({ estado: PEDIDO_CANCELADO })).toBe(false)
+  })
+})
+
+describe('consumo iniciado y cancelación de la orden', () => {
+  it('hasStartedItems es true solo si hay pedidos en preparación o despachados', () => {
+    expect(hasStartedItems(makeOrder({ pedidos: [{ estado: PEDIDO_PENDIENTE }] }))).toBe(false)
+    expect(hasStartedItems(makeOrder({ pedidos: [{ estado: PEDIDO_EN_PREPARACION }] }))).toBe(true)
+    expect(hasStartedItems(makeOrder({ pedidos: [{ estado: PEDIDO_DESPACHADO }] }))).toBe(true)
+    expect(hasStartedItems(makeOrder({ pedidos: [{ estado: PEDIDO_CANCELADO }] }))).toBe(false)
+  })
+
+  it('isOrderCancelable exige pendientes y que nada haya empezado a prepararse', () => {
+    const pendiente = makeOrder({ pedidos: [{ estado: PEDIDO_PENDIENTE }] })
+    expect(isOrderCancelable(pendiente)).toBe(true)
+
+    const conCancelado = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE }, { estado: PEDIDO_CANCELADO }],
+    })
+    expect(isOrderCancelable(conCancelado)).toBe(true)
+
+    expect(
+      isOrderCancelable(
+        makeOrder({
+          pedidos: [{ estado: PEDIDO_PENDIENTE }, { estado: PEDIDO_EN_PREPARACION }],
+        }),
+      ),
+    ).toBe(false)
+    expect(
+      isOrderCancelable(makeOrder({ pedidos: [{ estado: PEDIDO_DESPACHADO }] })),
+    ).toBe(false)
+    expect(
+      isOrderCancelable(makeOrder({ pedidos: [{ estado: PEDIDO_CANCELADO }] })),
+    ).toBe(false)
+    expect(
+      isOrderCancelable(
+        makeOrder({ pedidos: [{ estado: PEDIDO_PENDIENTE }], cuentaSolicitada: true }),
+      ),
+    ).toBe(false)
+    expect(
+      isOrderCancelable(makeOrder({ pedidos: [{ estado: PEDIDO_PENDIENTE }], cerradaEn: 100 })),
+    ).toBe(false)
+  })
+
+  it('getOrderState devuelve cancelada si la orden tiene canceladaEn', () => {
+    const orden = makeOrder({
+      pedidos: [{ estado: PEDIDO_PENDIENTE }],
+      canceladaEn: 500,
+      cerradaEn: 500,
+    })
+    expect(getOrderState(orden)).toBe(ORDEN_CANCELADA)
   })
 })
 

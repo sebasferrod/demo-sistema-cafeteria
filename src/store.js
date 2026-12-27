@@ -32,6 +32,8 @@ import {
   getMasterTableId,
   getOrderTotal,
   getSlaveTables,
+  hasStartedItems,
+  isOrderCancelable,
   isPedidoCancelable,
   isPedidoEditable,
 } from './orders.js'
@@ -349,6 +351,10 @@ export function removeOrderItem(orderId, itemId) {
 /**
  * El cliente pide la cuenta. A partir de acá la orden queda bloqueada para
  * edición y el local la ve como "lista para cobro".
+ *
+ * Solo se puede pedir la cuenta si ya hay consumo iniciado
+ * (`hasStartedItems`: algún pedido en preparación o despachado). Si todo
+ * sigue pendiente, lo que corresponde es cancelar el pedido sin cobro.
  */
 export function requestBill(orderId) {
   const ahora = Date.now()
@@ -356,7 +362,7 @@ export function requestBill(orderId) {
   setState((prev) => {
     const orden = prev.ordenes.find((item) => item.id === orderId)
     if (!orden || orden.cerradaEn || orden.cuentaSolicitada) return prev
-    if (orden.pedidos.length === 0) return prev
+    if (!hasStartedItems(orden)) return prev
 
     return {
       ...prev,
@@ -373,6 +379,9 @@ export function requestBill(orderId) {
  * Cierra la orden después de pagar (en la maqueta el pago es simulado).
  * La mesa queda libre: las órdenes cerradas se guardan como historial y ya
  * no cuentan como orden activa.
+ *
+ * Igual que `requestBill`, exige consumo iniciado: si nada se preparó ni
+ * despachó, no hay nada que cobrar (para eso está `cancelOrder`).
  */
 export function payOrder(orderId) {
   const ahora = Date.now()
@@ -380,6 +389,7 @@ export function payOrder(orderId) {
   setState((prev) => {
     const orden = prev.ordenes.find((item) => item.id === orderId)
     if (!orden || orden.cerradaEn) return prev
+    if (!hasStartedItems(orden)) return prev
 
     return {
       ...prev,
@@ -394,6 +404,33 @@ export function payOrder(orderId) {
             },
       ),
       // Al cerrarse la orden también se liberan sus mesas esclavas.
+      mesas: liberarEsclavas(prev.mesas, orden.mesaId),
+    }
+  })
+}
+
+/**
+ * Cancela la orden completa antes de que empiece la preparación.
+ *
+ * Solo aplica si la orden es cancelable (`isOrderCancelable`): tiene pedidos
+ * pendientes y ninguno en preparación o despachado. Como no se consumió nada,
+ * no se registra `cobro`; la orden queda cerrada y marcada con `canceladaEn`,
+ * y la mesa (con sus esclavas) se libera.
+ */
+export function cancelOrder(orderId) {
+  const ahora = Date.now()
+
+  setState((prev) => {
+    const orden = prev.ordenes.find((item) => item.id === orderId)
+    if (!orden || !isOrderCancelable(orden)) return prev
+
+    return {
+      ...prev,
+      ordenes: prev.ordenes.map((item) =>
+        item.id !== orderId
+          ? item
+          : { ...item, canceladaEn: ahora, cerradaEn: ahora },
+      ),
       mesas: liberarEsclavas(prev.mesas, orden.mesaId),
     }
   })

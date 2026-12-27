@@ -244,9 +244,11 @@ Al final de `store.js` hay una sección separada con las únicas funciones que m
 
 3. **`removeOrderItem(orderId, itemId)`** — quita un pedido solo si es editable. Si era el último pedido de la orden, elimina la orden completa, libera las mesas esclavas (la orden terminó) y la mesa queda libre; si quedan otros, reemplaza la lista de pedidos.
 
-4. **`requestBill(orderId)`** — marca `cuentaSolicitada: true` y guarda `cuentaSolicitadaEn`. Ignora órdenes inexistentes, ya cerradas, con la cuenta ya pedida o sin pedidos. A partir de acá la orden queda bloqueada para edición y el carrito del consumidor se deshabilita.
+4. **`requestBill(orderId)`** — marca `cuentaSolicitada: true` y guarda `cuentaSolicitadaEn`. Ignora órdenes inexistentes, ya cerradas, con la cuenta ya pedida o sin **consumo iniciado** (`hasStartedItems`: ningún pedido en preparación o despachado; si todo sigue pendiente lo que corresponde es cancelar el pedido). A partir de acá la orden queda bloqueada para edición y el carrito del consumidor se deshabilita.
 
-5. **`payOrder(orderId)`** — cierra la orden después del pago simulado: marca `cuentaSolicitada: true` (si no lo estaba, también completa `cuentaSolicitadaEn`) y guarda `cerradaEn`. Ignora órdenes inexistentes o ya cerradas. Las órdenes cerradas quedan como historial y ya no cuentan como orden activa, así que la mesa se libera y un nuevo envío crea la orden siguiente. También libera las mesas esclavas de la mesa (`esclavaDe: null`): al finalizar la orden las unidas vuelven a estar libres.
+5. **`payOrder(orderId)`** — cierra la orden después del pago simulado: marca `cuentaSolicitada: true` (si no lo estaba, también completa `cuentaSolicitadaEn`) y guarda `cerradaEn`. Ignora órdenes inexistentes, ya cerradas o sin consumo iniciado. Las órdenes cerradas quedan como historial y ya no cuentan como orden activa, así que la mesa se libera y un nuevo envío crea la orden siguiente. También libera las mesas esclavas de la mesa (`esclavaDe: null`): al finalizar la orden las unidas vuelven a estar libres.
+
+   **`cancelOrder(orderId)`** (acción hermana) cancela la orden completa **antes de que empiece la preparación**: solo aplica si `isOrderCancelable` es verdadero (hay pedidos pendientes y ninguno en preparación o despachado). No registra `cobro`; guarda `canceladaEn` y `cerradaEn`, libera las mesas esclavas y la orden pasa a derivar el estado `cancelada`.
 
 Las tres acciones siguientes son del **cliente administrador (mostrador)**:
 
@@ -397,7 +399,9 @@ Es la vista de la orden ya enviada. Se apoya en `orders.js`:
 - `GRUPOS` define los tres grupos de pedidos (`pendiente`, `en_preparacion`, `despachado`) con su título y una nota explicativa. Por cada grupo filtra `orden.pedidos` y no dibuja los vacíos.
 - Por cada pedido calcula `editable = isPedidoEditable(orden, pedido)`. Si es editable muestra los botones `−` / `+` (el `−` se deshabilita en cantidad 1) y el botón "Quitar"; llama a `onChangeQuantity(pedido.id, cantidad)` y `onRemoveItem(pedido.id)`. Si no es editable, solo muestra "cantidad × nombre", precio unitario y subtotal.
 - La cabecera dice "Cuenta N° N" y una etiqueta con el texto legible de `ESTADO_LABELS`.
-- Al pie muestra el total acumulado. Si `cuentaSolicitada` es verdadera avisa "Pediste la cuenta..."; si no, muestra el botón "Pedir la cuenta" (`onRequestBill`). Siempre ofrece el botón "Pagar con Mercado Pago (simulado)" (`onPay`).
+- Al pie muestra el total acumulado y decide las acciones con dos derivaciones: `consumoIniciado = hasStartedItems(orden)` y `puedeCancelar = isOrderCancelable(orden)`.
+  - Si **no hay consumo iniciado** (todos los pedidos pendientes o cancelados) no se muestra ni "Pedir la cuenta" ni "Pagar": en su lugar aparece "Cancelar pedido" (`onCancelOrder`), que cancela la orden sin cobrar.
+  - Si **hay consumo iniciado** (algún pedido en preparación o despachado) aparecen "Pedir la cuenta" (`onRequestBill`) —o el aviso "Pediste la cuenta..." si ya se pidió— y "Pagar con Mercado Pago (simulado)" (`onPay`).
 
 **Para mirar:** el componente no decide quién es editable: delega en `isPedidoEditable`. Si cambia la regla del anteproyecto, se cambia en `orders.js` y la interfaz se adapta sola.
 
@@ -642,3 +646,4 @@ OrderSummary ve los estados actualizados
 18. Abrí «Editar mapa», cambiá las sillas de la mesa 1 y agregá una mesa nueva; recargá la página y verificá que los cambios persisten en localStorage. Intentá eliminar una mesa con orden activa y confirmá que no se borra.
 19. Cambiá el tema con el botón del menú y mirá DevTools → Application → Local Storage: aparece la clave `sistema-cafeteria-demo:tema`. Después tocá "Reiniciar datos de la maqueta" y comprobá que el tema elegido se mantiene.
 20. Cambiá `--color-acento` dentro de `:root[data-theme='oscuro']` en `global.css` y mirá cómo cambia el acento de toda la web en modo oscuro con un solo valor.
+21. Abrí `/#/consumidor?mesa=2`, enviá un pedido y mirá que solo aparece «Cancelar pedido»; después mandalo a preparar desde `/#/administrador` y verificá que en el consumidor aparecen «Pedir la cuenta» y «Pagar con Mercado Pago (simulado)».
