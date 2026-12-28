@@ -28,6 +28,7 @@ import {
   isPedidoCancelable,
 } from '../../orders.js'
 import AddItemsForm from './AddItemsForm.jsx'
+import CloseButton from './CloseButton.jsx'
 
 /** Grupos en que se muestran los pedidos. */
 const GRUPOS = [
@@ -135,9 +136,7 @@ export default function OrderPanel({
             <span className={`estado-badge estado-badge--${estado}`}>
               {ESTADO_LABELS[estado] ?? estado}
             </span>
-            <button type="button" className="button button--ghost" onClick={onClose}>
-              Volver al mapa
-            </button>
+            <CloseButton onClick={onClose} />
           </div>
         </header>
 

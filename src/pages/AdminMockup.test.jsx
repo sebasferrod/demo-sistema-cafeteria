@@ -124,6 +124,8 @@ describe('OrderPanel', () => {
     expect(html).toContain('Agregar pedidos a la orden')
     expect(html).toContain('Mesas unidas')
     expect(html).toContain('Cobrar y liberar mesa')
+    expect(html).toContain('panel-close')
+    expect(html).toContain('aria-label="Volver al mapa"')
     expect(html).toContain('Propina (opcional)')
     expect(html).toContain('Descuento (opcional)')
     expect(html).toContain('Total a cobrar')

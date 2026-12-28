@@ -10,6 +10,7 @@
  * (onBlur), así el store no se actualiza en cada tecla.
  */
 import { useState } from 'react'
+import CloseButton from './CloseButton.jsx'
 
 /** Valores iniciales del formulario de alta. */
 const NUEVA_MESA_VACIA = { numero: '', sillas: '4', fila: '', columna: '' }
@@ -87,9 +88,7 @@ export default function TableEditor({ mesas, onAdd, onUpdate, onRemove, onClose 
               Editar mapa de mesas
             </h2>
           </div>
-          <button type="button" className="button button--ghost" onClick={onClose}>
-            Volver al mapa
-          </button>
+          <CloseButton onClick={onClose} />
         </header>
 
         <ul className="table-editor__list">

@@ -297,6 +297,11 @@
   color: var(--color-acento);
 }
 
+/* Botón de cierre de los paneles: en escritorio texto, en celular ✕ (abajo) */
+.panel-close__icon {
+  display: none;
+}
+
 .order-panel__group-actions {
   display: flex;
   gap: 0.6rem;
@@ -517,5 +522,38 @@
 
   .order-panel-backdrop {
     padding: 1rem 0.75rem;
+  }
+}
+
+/* En celular el cierre de los paneles es una ✕ arriba a la derecha, sin
+   texto: es más intuitivo y deja libre la cabecera. El botón sigue teniendo
+   aria-label="Volver al mapa" para lectores de pantalla. */
+@media (max-width: 640px) {
+  .order-panel {
+    position: relative;
+  }
+
+  .order-panel__header {
+    padding-right: 2.5rem;
+  }
+
+  .panel-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  .panel-close__text {
+    display: none;
+  }
+
+  .panel-close__icon {
+    display: inline;
   }
 }

@@ -82,6 +82,7 @@ La app queda en `http://localhost:5173`. Las rutas usan hash (`/#/consumidor`, `
 │  │  └─ admin/
 │  │     ├─ TableMap.jsx        Mapa de mesas con colores por estado y leyenda
 │  │     ├─ TableEditor.jsx     Editor del mapa: agregar, editar y eliminar mesas
+│  │     ├─ CloseButton.jsx     Cierre de los paneles: "Volver al mapa" en escritorio, ✕ en celular
 │  │     ├─ OrdersQueue.jsx     Cola de pedidos pendientes por antigüedad
 │  │     ├─ OrderPanel.jsx      Panel de la orden: preparar, despachar, cancelar, agregar, unir y cobrar
 │  │     └─ AddItemsForm.jsx    Formulario del mostrador para agregar pedidos a la orden
